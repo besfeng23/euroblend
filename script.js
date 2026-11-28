@@ -145,23 +145,20 @@ add.addEventListener('click',()=>{
 copy.addEventListener('click',async()=>{const okay=await copyText(simpleEnquiry([flavors[selected].name])+sourceText);status.textContent=okay?'Enquiry copied. Paste it into a Facebook message.':'Copy unavailable here. Mention '+flavors[selected].name+' when you message Euro Blend.'});
 $('#tasting-copy').addEventListener('click',async()=>{const names=saved.map(i=>flavors[i].name);if(!names.length){tastingStatus.textContent='Choose a flavor first.';return}const okay=await copyText(simpleEnquiry(names)+sourceText);tastingStatus.textContent=okay?'Your tasting edit is copied. Open Facebook to send it.':'Copy unavailable. Please list your chosen flavors when contacting Euro Blend.'});
 setFamily(activeFamily);renderTasting();
-// Theme controls change appearance and creative story only. They do not claim a morning/evening formulation.
-const moodButtons=$$('[data-mood-choice]');
-function setMood(mood){
- const active=mood==='purple-hour'?'purple-hour':'morning';document.body.dataset.mood=active;
- moodButtons.forEach(b=>{const on=b.dataset.moodChoice===active;b.classList.toggle('is-active',on);b.setAttribute('aria-pressed',String(on))});
- $('#hero-strap').textContent=active==='morning'?'A FILIPINO FAVORITE, REIMAGINED':'AN EVENING MOOD, A FAMILIAR FLAVOR';
- $('#hero-script').textContent=active==='morning'?'beautifully different.':'a different kind of evening.';
- $('#hero-lead').textContent=active==='morning'?'A Filipino favorite, expressed in eight distinctive café-inspired beverages. Discover the Euro Blend collection.':'Discover the same Euro Blend collection in a richer evening atmosphere.';
- $('#photo-tag').textContent=active==='morning'?'SIGNATURE COLLECTION':'THE EVENING EDIT';
- $('#photo-feature').textContent=active==='morning'?'Ube Latte':'Ube Criollo Salted Caramel';
- $('#browser-theme-color').setAttribute('content',active==='morning'?'#faf6ed':'#18131b');
- if(active==='purple-hour'){$('.hero__photo-night').loading='eager'}
- try{localStorage.setItem('euroblend-mood',active)}catch{}
+// Background film: load only when motion and data preferences permit.
+const ambient=$('#flagship-hero-video'),motion=$('#flagship-motion');
+if(ambient&&motion){
+ const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
+ const connection=navigator.connection;
+ let userPaused=false;
+ const stop=()=>{ambient.pause();motion.textContent='Play background film'};
+ const play=()=>{if(!ambient.getAttribute('src'))ambient.src='/videos/euroblend-film.mp4';ambient.muted=true;ambient.play().then(()=>{motion.hidden=false;motion.textContent='Pause background film'}).catch(()=>{motion.hidden=true})};
+ if(!preference.matches&&!connection?.saveData){play()}
+ motion.addEventListener('click',()=>{if(ambient.paused){userPaused=false;play()}else{userPaused=true;stop()}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)ambient.pause();else if(!userPaused&&!preference.matches&&ambient.getAttribute('src'))play()});
+ preference.addEventListener?.('change',()=>{if(preference.matches){stop();motion.hidden=true}else if(!userPaused&&!connection?.saveData)play()});
+ ambient.addEventListener('error',()=>{motion.hidden=true});
 }
-let remembered='morning';try{remembered=localStorage.getItem('euroblend-mood')||'morning'}catch{}
-setMood(remembered);
-moodButtons.forEach(b=>b.addEventListener('click',()=>setMood(b.dataset.moodChoice)));
 // Conversion pathways: contact only, no invisible lead collection or promise of order submission.
 let type='personal';const personal=$('#enquiry-personal'),trade=$('#enquiry-trade'),action=$('#enquiry-action'),guide=$('#enquiry-guide'),enquiryStatus=$('#enquiry-status');
 function currentMessage(){const names=saved.map(i=>flavors[i].name);return type==='personal'?simpleEnquiry(names.length?names:['the Euro Blend Ube Collection']):'Hello Euro Blend! I am enquiring about hospitality, café or retail supply. Please share your current product list, pack specifications, business pricing and applicable terms. '+(names.length?'Flavors of interest: '+names.join(', ')+'. ':'')+'Thank you.'}
