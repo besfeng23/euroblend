@@ -51,15 +51,18 @@ const rail=[...home.matchAll(/<button[^>]*class="flavor-rail__option[^>]*data-fa
 same('index.html rail',rail.map(m=>[m[1],Number(m[2]),Number(m[3]),m[4]]),lineup.map((r,i)=>[r[2],i,i+1,r[1]]));
 const groups=[...home.matchAll(/<button[^>]*class="flight-groups__tab[^>]*data-family="([^"]+)"/g)].map(m=>m[1]);
 same('index.html groups',groups,[...new Set(lineup.map(r=>r[2]))]);
-const ticker=home.match(/<div class="ticker__track">(.*?)<\/div>/)?.[1]||'';
-same('index.html ticker',[...ticker.matchAll(/<span>([^<]+)<\/span>/g)].map(m=>m[1]),names.map(n=>n.toUpperCase()));
+// The flagship replaces the duplicated moving ticker with the static collection facts.
+const facts=home.match(/<div class="flagship-statement__facts">(.*?)<\/div>/)?.[1]||'';
+same('index.html collection facts',[...facts.matchAll(/<span>([^<]+)<\/span>/g)].map(m=>m[1]),[names.length+' flavors',new Set(lineup.map(r=>r[2])).size+' collections','Café-inspired beverages']);
+if(!home.includes('id="flagship-hero-video"')||!home.includes('id="flagship-motion"')||!storefrontJS.includes('prefers-reduced-motion: reduce')||!storefrontJS.includes('saveData')) problems.push('flagship: missing film or motion/data preference controls');
+if(!home.includes('/flagship.css')||!home.includes('/concierge.js')||!home.includes('/concierge-knowledge.js')) problems.push('flagship: missing stylesheet or concierge integration');
 try {
  const list=JSON.parse(home.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1])['@graph'].find(v=>v['@type']==='ItemList');
  same('index.html JSON-LD count',list.numberOfItems,names.length);
  same('index.html JSON-LD entries',list.itemListElement.map(v=>[v.position,v.name]),names.map((n,i)=>[i+1,n]));
 } catch {problems.push('index.html: invalid collection JSON-LD')}
 const features=[...home.matchAll(/data-feature-flavor="(\d+)" aria-label="Explore ([^"]+)"/g)].map(m=>[Number(m[1]),m[2]]);
-same('index.html packaging links',features,names.slice(0,3).map((n,i)=>[i,n]));
+same('index.html packaging links',features,lineup.flatMap((r,i)=>r[3]?[[i,r[1]]]:[]));
 const faq=home.match(/<summary>What are the eight Euro Blend flavors\?.*?<\/summary><p>(.*?)<\/p>/)?.[1];
 same('index.html FAQ',faq,names.slice(0,-1).join(', ')+', and '+names.at(-1)+'.');
 const trade=readFileSync('trade.html','utf8');
