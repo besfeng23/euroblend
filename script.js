@@ -38,7 +38,7 @@ if(brandFilm&&brandFilmPlay){
   brandFilmPlay.hidden=true;
   brandFilm.controls=true;
   brandFilm.tabIndex=0;
-  brandFilm.src='/videos/euroblend-film.mp4';
+  brandFilm.src='/videos/euroblend-film.mp4?v=nosubs-20261129';
   brandFilm.load();
   brandFilm.focus();
   const playback=brandFilm.play();
@@ -152,7 +152,7 @@ if(ambient&&motion){
  const connection=navigator.connection;
  let userPaused=false;
  const stop=()=>{ambient.pause();motion.textContent='Play background film'};
- const play=()=>{if(!ambient.getAttribute('src'))ambient.src='/videos/euroblend-film.mp4';ambient.muted=true;ambient.play().then(()=>{motion.hidden=false;motion.textContent='Pause background film'}).catch(()=>{motion.hidden=true})};
+ const play=()=>{if(!ambient.getAttribute('src'))ambient.src='/videos/euroblend-film.mp4?v=nosubs-20261129';ambient.muted=true;ambient.play().then(()=>{motion.hidden=false;motion.textContent='Pause background film'}).catch(()=>{motion.hidden=true})};
  if(!preference.matches&&!connection?.saveData){play()}
  motion.addEventListener('click',()=>{if(ambient.paused){userPaused=false;play()}else{userPaused=true;stop()}});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)ambient.pause();else if(!userPaused&&!preference.matches&&ambient.getAttribute('src'))play()});
