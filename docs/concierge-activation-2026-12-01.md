@@ -51,3 +51,11 @@ No Upstash Redis or Vercel KV resource was found: no Upstash integration on the 
 ## Owner decisions required before activation
 
 See the PR description.
+
+## Vault-backed route RPC (owner-approved second migration, 1 Dec 2026)
+
+- `20261201130000_euroblend_concierge_route` applied, then `20261201140000_euroblend_concierge_route_timeout` (timeout fix, below).
+- Preview token rotated: new token generated on the operator box only; only its SHA-256 (prefix `e2681fa82684`) was written to `runtime_tokens`; the previous preview verifier (prefix `c919b75b038b`) is inactive. Production verifier unchanged (prefix `be46e74c6703`). The Vault secret `euroblend_concierge_quota_token_preview` is now stale (its verifier is inactive).
+- Live via PostgREST as anon: valid token → `reserved:true`, HTTP 200 from Gemini, `modelVersion gemini-3-flash-preview`, responseIds `0Z0Oa6WYOeyk0r4PiNjs8A4`, `150Oa5SmFMH54-EPgLCcqAc`, route `{"topics":["trade"],"productKey":"none"}`, API `mode: ai`. Forged token → `{"reserved":false}`. No key material in any response.
+- Found: five early calls ended in `canceling statement due to statement timeout` (anon role limit 3 s), which rolled back their reservations. Measured: the http extension ignores the `http.curlopt_timeout_ms` GUC (4 s request completed with a 1.5 s setting) but honors `http_set_curlopt('CURLOPT_TIMEOUT_MS')` (stopped at 1502 ms). Migration `20261201140000` uses `http_set_curlopt` (1800 ms total, 700 ms connect) and resets options after every call. The same ineffective GUC is used by Pandora's `pandora_worker_b_gemini_api_20260829`.
+- Found: the key is on the Gemini **free tier**. Provider response `429 RESOURCE_EXHAUSTED`, quota `GenerateRequestsPerDayPerProjectPerModel-FreeTier`, value 20, model dimension `gemini-3-flash`. Today's allowance was used by this verification. The limit is per Google project, so Euroblend shares it with every other workload using `gemini_api_key`.

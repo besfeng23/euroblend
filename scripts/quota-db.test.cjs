@@ -14,6 +14,7 @@ const root=path.join(__dirname,'..','supabase');
 const migration=fs.readFileSync(path.join(root,'migrations','20261201120000_euroblend_concierge_quota.sql'),'utf8');
 const rollback=fs.readFileSync(path.join(root,'rollback','20261201120000_euroblend_concierge_quota_down.sql'),'utf8');
 const routeMigration=fs.readFileSync(path.join(root,'migrations','20261201130000_euroblend_concierge_route.sql'),'utf8');
+const timeoutMigration=fs.readFileSync(path.join(root,'migrations','20261201140000_euroblend_concierge_route_timeout.sql'),'utf8');
 const routeRollbackFile=path.join(root,'rollback','20261201130000_euroblend_concierge_route_down.sql');
 function sqlFile(file){
  const r=spawnSync('psql',[conn,'-X','-q','-tA','-v','ON_ERROR_STOP=1','-f',file],{encoding:'utf8',timeout:20000});
@@ -53,7 +54,7 @@ function setup(){
   if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role nologin; end if;
  end $$;`);
  sql('drop schema if exists euroblend_concierge_test cascade;');
- sql(rollback);sql(migration);sql(routeMigration);
+ sql(rollback);sql(migration);sql(routeMigration);sql(timeoutMigration);
  // Local fixture for the outbound Gemini call: records calls and returns a
  // configured response. Production uses extensions.http with the Vault key.
  sql(`create schema euroblend_concierge_test;
@@ -260,4 +261,17 @@ test('the API proxy path routes through the real route function end to end',asyn
  assert.deepEqual(modes,['ai','ai','guide']);
  assert.equal(calls(),2);
  assert.doesNotMatch(sql('select last_payload from euroblend_concierge_test.fixture;'),/offer this|customers\?/i);
+});
+
+test('the Gemini HTTP call uses an enforced curl timeout and resets session options',t=>{
+ if(!available(t))return;
+ setup();
+ // Re-apply the real migration (setup replaced gemini_http with a fixture) and inspect it.
+ sql(timeoutMigration);
+ const def=sql(`select pg_get_functiondef('euroblend_concierge.gemini_http(text,text)'::regprocedure);`);
+ assert.match(def,/http_set_curlopt\('CURLOPT_TIMEOUT_MS', '1800'\)/);
+ assert.match(def,/http_set_curlopt\('CURLOPT_CONNECTTIMEOUT_MS', '700'\)/);
+ assert.equal((def.match(/http_reset_curlopt\(\)/g)||[]).length,2,'reset on success and on failure');
+ assert.doesNotMatch(def,/http\.curlopt_timeout_ms/,'the ignored GUC is not relied on');
+ assert.doesNotMatch(def,/raise (notice|log|info)/i,'nothing is logged');
 });
