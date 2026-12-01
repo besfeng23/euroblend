@@ -462,3 +462,34 @@ test('a plain suggestion request is routed to the local recommendation template'
  assert.deepEqual(JSON.parse(sent[0].contents[0].parts[0].text).signals,['discovery']);
  assert.doesNotMatch(JSON.stringify(sent[0]),/suggest something/i);
 });
+
+const proxyEnv=Object.freeze({...supabaseEnv,GEMINI_API_KEY:undefined,CONCIERGE_GEMINI_PROXY:'supabase'});
+const proxyBase=(()=>{const e={...proxyEnv};delete e.GEMINI_API_KEY;return Object.freeze(e)})();
+test('Supabase proxy mode keeps the key in Vault: one RPC, minimized request, strict validation',async()=>{
+ const calls=[];
+ const ok=body=>async(url,options)=>{calls.push({url,body:JSON.parse(options.body),headers:options.headers});return {ok:true,json:async()=>body}};
+ const good={reserved:true,status:200,body:providerReply({topics:['trade'],productKey:'none'})};
+ const result=await resolve('Can I offer this to my customers?','en',proxyBase,ok(good),{},scope,now);
+ assert.equal(result.mode,'ai');assert.deepEqual(result.topics,['trade']);
+ assert.equal(calls.length,1,'no separate reservation and no direct provider call');
+ assert.equal(calls[0].url,'https://abcdefghijklmnopqrst.supabase.co/rest/v1/rpc/euroblend_concierge_route');
+ assert.deepEqual(Object.keys(calls[0].body).sort(),['p_client','p_client_daily','p_client_minute','p_daily','p_model','p_request','p_token']);
+ assert.equal(calls[0].body.p_model,'gemini-3-flash-preview');
+ assert.doesNotMatch(JSON.stringify(calls[0]),/offer this to my customers|x-goog-api-key|generativelanguage/i);
+ assert.deepEqual(Object.keys(calls[0].body.p_request).sort(),['contents','generationConfig','systemInstruction']);
+ // Every non-success shape fails closed to guide mode.
+ const bad=[{reserved:false},{reserved:true,status:503,error:'provider_error'},{reserved:true,status:0,error:'provider_unavailable'},{reserved:'true',status:200,body:good.body},{reserved:true,status:200},null,[good],true,
+  {reserved:true,status:200,body:providerReply({topics:['trade'],productKey:'none',reply:'Buy now!'})},
+  {reserved:true,status:200,body:providerReply({topics:['price'],productKey:'none'})},
+  {reserved:true,status:200,body:providerReply('not json')},
+  {reserved:true,status:200,body:{candidates:[{finishReason:'MAX_TOKENS',content:{parts:[{text:'{"topics":["trade"],"productKey":"none"}'}]}}]}}];
+ for(const body of bad)assert.equal((await resolve('Can I offer this to my customers?','en',proxyBase,ok(body),{},scope,now)).mode,'guide',JSON.stringify(body));
+ assert.equal((await resolve('Can I offer this to my customers?','en',proxyBase,async()=>({ok:false,status:500,json:async()=>good}),{},scope,now)).mode,'guide');
+ assert.equal((await resolve('Can I offer this to my customers?','en',proxyBase,async()=>{throw new Error('timeout')},{},scope,now)).mode,'guide');
+ // Misconfiguration fails closed without any outbound request.
+ for(const config of [{...proxyBase,GEMINI_API_KEY:'also-a-key'},{...proxyBase,CONCIERGE_GEMINI_PROXY:'other'},{...proxyBase,CONCIERGE_QUOTA_TOKEN:''},{...proxyBase,CONCIERGE_QUOTA_SUPABASE_URL:'https://evil.example'},{...proxyBase,CONCIERGE_REDIS_URL:'https://example.upstash.io',CONCIERGE_REDIS_TOKEN:'x'},{...proxyBase,CONCIERGE_AI_ENABLED:'false'}])
+  assert.equal((await resolve('Can I offer this to my customers?','en',config,never,{},scope,now)).mode,'guide');
+ assert.equal((await resolve('Can I offer this to my customers?','en',proxyBase,never,{},null,now)).mode,'guide','no client identity, no call');
+ // Factual, price and health questions never reach the proxy.
+ for(const q of ['What is the price?','Safe ba ito sa buntis?','Does it contain real ube?','Light Lavender.'])assert.equal((await resolve(q,'en',proxyBase,never,{},scope,now)).mode,'guide');
+});

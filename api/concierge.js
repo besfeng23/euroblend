@@ -102,6 +102,20 @@ async function reserveQuota(env,fetcher,clientScope,now=new Date()){
 function thinkingFor(model){
  return /^gemini-3/i.test(model||'')?{thinkingConfig:{thinkingLevel:'minimal'}}:{};
 }
+// Supabase proxy: one RPC validates the request, atomically reserves quota and
+// only then calls Gemini with the Vault-held key. Anything but an explicit
+// reserved 200 response is treated as failure.
+async function routeViaSupabase(env,fetcher,clientScope,request){
+ const config=quotaConfig(env);
+ if(!config||config.backend!=='supabase'||typeof clientScope!=='string'||!/^[a-f0-9]{64}$/.test(clientScope))return null;
+ try{
+  const r=await fetcher(config.url.replace(/euroblend_concierge_reserve$/,'euroblend_concierge_route'),{method:'POST',redirect:'error',headers:{apikey:env.CONCIERGE_QUOTA_SUPABASE_KEY,Authorization:'Bearer '+env.CONCIERGE_QUOTA_SUPABASE_KEY,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({p_token:env.CONCIERGE_QUOTA_TOKEN,p_client:clientScope,p_daily:config.daily,p_client_daily:config.clientDaily,p_client_minute:config.clientMinute,p_model:env.GEMINI_MODEL,p_request:request}),signal:AbortSignal.timeout(4000)});
+  if(!r.ok)return null;
+  const data=await r.json();
+  if(!data||typeof data!=='object'||Array.isArray(data)||data.reserved!==true||data.status!==200||!data.body||typeof data.body!=='object')return null;
+  return data.body;
+ }catch{return null}
+}
 function parseRoute(data,routing){
  const candidate=data?.candidates?.[0];
  if(candidate?.finishReason!=='STOP'||!Array.isArray(candidate.content?.parts))return null;
@@ -118,21 +132,35 @@ async function resolve(message,lang,env=process.env,fetcher=fetch,context={},cli
  const fallback={...kb.respond(message,lang,context),mode:'guide'};
  // Explicit activation, the existing approved model/key and a functioning
  // atomic quota store are all required. No additional provider is introduced.
- if(env.CONCIERGE_AI_ENABLED!=='true'||typeof env.GEMINI_API_KEY!=='string'||!env.GEMINI_API_KEY||!/^gemini-[a-z0-9][a-z0-9.-]{1,70}$/i.test(env.GEMINI_MODEL||''))return fallback;
+ // Two provider paths, never both: a server-side GEMINI_API_KEY, or the
+ // Supabase proxy where the key stays in Vault and the database reserves quota
+ // atomically before it calls Gemini.
+ const proxy=env.CONCIERGE_GEMINI_PROXY==='supabase';
+ if(env.CONCIERGE_AI_ENABLED!=='true'||!/^gemini-[a-z0-9][a-z0-9.-]{1,70}$/i.test(env.GEMINI_MODEL||''))return fallback;
+ if(proxy?env.GEMINI_API_KEY!==undefined:(typeof env.GEMINI_API_KEY!=='string'||!env.GEMINI_API_KEY))return fallback;
+ if(env.CONCIERGE_GEMINI_PROXY!==undefined&&!proxy)return fallback;
  if(!fallback.topics.every(topic=>discoveryTopics.has(topic)))return fallback;
  const routing=kb.routingInput(message,lang,context,fallback);
  // Do not spend model calls on an empty projection or an unambiguous answer.
  if(!routing.signals.length||routing.candidateTopics.length<2)return fallback;
  try{
-  if(!await reserveQuota(env,fetcher,clientScope,now))return fallback;
   const system='Route a Euroblend enquiry using only these fixed semantic categories. Select one or two candidateTopics and a productKey from productKeys, or none. A business audience usually needs trade guidance; an expressed named preference usually needs recommend; an explicit request for a suggestion or recommendation (the discovery signal) also needs recommend, even without a product. If the supplied cues do not resolve intent, choose clarify. Product names are not evidence of ingredients, taste, health, price or availability. Return only JSON with topics and productKey. Never generate customer-facing prose or add fields.';
-  const r=await fetcher('https://generativelanguage.googleapis.com/v1beta/models/'+env.GEMINI_MODEL+':generateContent',{
-   method:'POST',redirect:'error',headers:{'x-goog-api-key':env.GEMINI_API_KEY,'Content-Type':'application/json'},
-   body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:JSON.stringify(routing)}]}],generationConfig:{temperature:0,maxOutputTokens:128,...thinkingFor(env.GEMINI_MODEL),responseMimeType:'application/json',responseSchema:{type:'OBJECT',properties:{topics:{type:'ARRAY',items:{type:'STRING',enum:routing.candidateTopics},minItems:1,maxItems:2},productKey:{type:'STRING',enum:['none',...routing.productKeys]}},required:['topics','productKey']}}}),
-   signal:AbortSignal.timeout(6500)
-  });
-  if(!r.ok)return fallback;
-  const route=parseRoute(await r.json(),routing);
+  const request={systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:JSON.stringify(routing)}]}],generationConfig:{temperature:0,maxOutputTokens:128,...thinkingFor(env.GEMINI_MODEL),responseMimeType:'application/json',responseSchema:{type:'OBJECT',properties:{topics:{type:'ARRAY',items:{type:'STRING',enum:routing.candidateTopics},minItems:1,maxItems:2},productKey:{type:'STRING',enum:['none',...routing.productKeys]}},required:['topics','productKey']}}};
+  let data;
+  if(proxy){
+   data=await routeViaSupabase(env,fetcher,clientScope,request);
+   if(!data)return fallback;
+  }else{
+   if(!await reserveQuota(env,fetcher,clientScope,now))return fallback;
+   const r=await fetcher('https://generativelanguage.googleapis.com/v1beta/models/'+env.GEMINI_MODEL+':generateContent',{
+    method:'POST',redirect:'error',headers:{'x-goog-api-key':env.GEMINI_API_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify(request),
+    signal:AbortSignal.timeout(6500)
+   });
+   if(!r.ok)return fallback;
+   data=await r.json();
+  }
+  const route=parseRoute(data,routing);
   if(!route)return fallback;
   const selectedContext=kb.contextOf(context);
   if(route.productKey!=='none')selectedContext.product=catalogue.byKey[route.productKey].name;
@@ -182,3 +210,4 @@ module.exports.clientIdentity=clientIdentity;
 module.exports.limitScript=limitScript;
 module.exports.quotaConfig=quotaConfig;
 module.exports.thinkingFor=thinkingFor;
+module.exports.routeViaSupabase=routeViaSupabase;
