@@ -53,6 +53,8 @@ AI assistance is **intent routing only**. Gemini receives fixed semantic categor
 
 - AI remains off unless `CONCIERGE_AI_ENABLED=true`, the approved `GEMINI_MODEL`, Vault-injected `GEMINI_API_KEY` and an authorized working quota store are configured server-side. Never commit or expose credentials.
 - The existing limiter supports approved Upstash REST endpoints through `CONCIERGE_REDIS_URL` and `CONCIERGE_REDIS_TOKEN`. This release does not create a store or purchase a plan.
+- Alternatively, an existing authorized Supabase database can enforce the same caps through `supabase/migrations/20261201120000_euroblend_concierge_quota.sql` (rollback in `supabase/rollback/`). Configure `CONCIERGE_QUOTA_SUPABASE_URL` (project root URL), `CONCIERGE_QUOTA_SUPABASE_KEY` (the public anon/publishable key) and `CONCIERGE_QUOTA_TOKEN` (a single-purpose random token whose SHA-256 verifier is stored in `euroblend_concierge.runtime_tokens` with a `preview` or `production` namespace). Configure exactly one backend; configuring both fails closed. The anon role can only execute `public.euroblend_concierge_reserve`; it cannot read either table. The database derives the UTC day/minute itself and serializes check-then-increment with a per-namespace transaction lock. The migration is not applied automatically and needs explicit owner approval for any production database.
+- Gemini 3 models think by default. With the 128-token routing cap, default thinking ended responses with `MAX_TOKENS` (measured 1 December 2026), which silently produced guide mode. Gemini 3 routing requests therefore set `thinkingLevel: minimal`.
 - `CONCIERGE_DAILY_LIMIT` must be an integer from 1 to 500. Optional `CONCIERGE_CLIENT_DAILY_LIMIT` is 1–100 (default min(global,20)); `CONCIERGE_CLIENT_MINUTE_LIMIT` is 1–10 (default min(clientDaily,4)). Caps cannot exceed the global allowance.
 - One atomic Lua reservation checks all three caps before incrementing any counter. A blocked client cannot consume the shared allowance.
 - Client identity uses the trusted Vercel network header and a daily rotating keyed digest. IPv6 is normalized to its /64 network. Raw addresses are not written into counters. Daily counters expire within 48 hours and minute counters within 120 seconds. Configure provider-side billing/quota controls before activation.
@@ -67,6 +69,8 @@ npm ci --ignore-scripts
 npm run build
 npm run check
 ```
+
+The quota database tests need a disposable PostgreSQL 17 database: set `CONCIERGE_QUOTA_TEST_PG` to its connection string (never a shared or production database). CI provides one and sets `CI_REQUIRE_PG=1`, so the tests cannot be skipped there.
 
 The build regenerates product pages, the privacy notice, printable trade sheet, branded 404, sitemap and exact CSP hashes from reviewed templates/catalogue. Commit generated outputs. CI fails on generated-file drift, product-name drift, broken local assets/links/fragments, private analytics payloads, unsafe API behavior and media budgets. GitHub Actions are pinned to immutable SHAs. The old unauthenticated gateway probe was removed because an HTTP error response did not establish authenticated AI readiness.
 
