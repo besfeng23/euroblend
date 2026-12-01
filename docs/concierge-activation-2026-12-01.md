@@ -25,7 +25,7 @@ Recommendation: `GEMINI_MODEL=gemini-3-flash-preview` with this PR's `thinkingLe
 | Enquiry | Mode | Gemini route (responseId) | Local template outcome |
 |---|---|---|---|
 | Can I offer this to my customers? | ai | trade / none (`XJQOa7b8Fe71694P8bW_6QI`) | English trade guidance |
-| Can you suggest something? | ai | clarify / none (`XZQOa9LaLY_r1_oPu7qO4Qg`) | English clarifying question |
+| Can you suggest something? | ai | clarify / none (`XZQOa9LaLY_r1_oPu7qO4Qg`) before tuning; **recommend / none (`x5YOa9D0NIG4694P1Kvj4Q4`) after the discovery-signal instruction** | English local recommendation template |
 | I prefer vanilla. | ai | recommend / vanilla (`YJQOa7-tBdj1694Pso6csQM`) | Vanilla Latte suggestion |
 | Gusto ko ng vanilla. | ai | recommend / vanilla (`Z5QOa7uXK4iw694P75quiAI`) | Filipino Vanilla Latte suggestion |
 | 2 kahon po (follow-up) | guide | not sent | Filipino, keeps Vanilla Latte, quantity 2 |
@@ -35,6 +35,14 @@ Recommendation: `GEMINI_MODEL=gemini-3-flash-preview` with this PR's `thinkingLe
 | Light Lavender. | guide | not sent | resolves to Ube Milk (alias, not a ninth product) |
 
 The provider received only category IDs, approved product keys and validated choices; none of the raw questions appeared in the request bytes.
+
+## Applied quota store (owner-approved 1 Dec 2026, "All")
+
+- Migration `euroblend_concierge_quota` applied to `jcyqixttuebxqqfkjonq` (recorded version `20261201094136`).
+- Verified: `public.euroblend_concierge_reserve` is SECURITY DEFINER with `search_path=""`; EXECUTE for `anon` and `service_role` only (not `authenticated`); `anon` has no schema usage or table SELECT; RLS on both tables; the schema is not exposed by PostgREST (PGRST106).
+- Reservation tokens: Vault secrets `euroblend_concierge_quota_token_preview` and `euroblend_concierge_quota_token_production` (generated in-database, never returned); SHA-256 verifiers in `euroblend_concierge.runtime_tokens` (namespaces `preview`, `production`).
+- Isolation check: with caps 1/1/1, preview first = true, preview second (global cap) = false, production = true, forged token = false. Synthetic rows were then deleted.
+- Public REST check: anon RPC with an invalid token returns `false` (HTTP 200).
 
 ## Quota store
 

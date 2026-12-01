@@ -445,3 +445,20 @@ test('Supabase-backed identity is a keyed daily digest and AI routing uses minim
  const denied=await resolve('Can I offer this to my customers?','en',supabaseEnv,async url=>{calls.push(url);return {ok:true,json:async()=>false}},{},scope,now);
  assert.equal(denied.mode,'guide');assert.equal(calls.length,1);assert.ok(calls[0].includes('supabase.co'));
 });
+
+test('a plain suggestion request is routed to the local recommendation template',async()=>{
+ const sent=[];
+ const fetcher=async(url,options)=>{
+  if(url.includes('supabase.co'))return {ok:true,json:async()=>true};
+  sent.push(JSON.parse(options.body));
+  return {ok:true,json:async()=>providerReply({topics:['recommend'],productKey:'none'})};
+ };
+ const ai=await resolve('Can you suggest something?','en',supabaseEnv,fetcher,{},scope,now);
+ const guide=await resolve('Can you suggest something?','en',{},never,{},scope,now);
+ assert.equal(ai.mode,'ai');assert.deepEqual(ai.topics,['recommend']);
+ assert.equal(guide.mode,'guide');assert.deepEqual(guide.topics,['recommend']);
+ assert.equal(ai.reply,guide.reply,'the reply is the same approved local template');
+ assert.match(sent[0].systemInstruction.parts[0].text,/discovery signal\) also needs recommend/);
+ assert.deepEqual(JSON.parse(sent[0].contents[0].parts[0].text).signals,['discovery']);
+ assert.doesNotMatch(JSON.stringify(sent[0]),/suggest something/i);
+});
