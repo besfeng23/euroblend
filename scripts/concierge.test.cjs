@@ -72,7 +72,7 @@ test('greetings, follow-ups and language retain the chosen canonical variant',as
  const thanks=await resolve('Thank you!','en',{},never,fil.context);
  assert.match(thanks.reply,/You’re welcome/);assert.deepEqual(thanks.actions,[]);
  assert.match((await resolve('Are you a bot?','en',{},never)).reply,/automated concierge/);
- assert.match((await resolve('What do you mean?','en',{},never)).reply,/little more/);
+ assert.match((await resolve('What do you mean?','en',{},never)).reply,/choosing drinks for yourself/);
 });
 
 test('personal discovery, named preference, handoff and quantity form a coherent journey',async()=>{
@@ -391,4 +391,103 @@ finally:
   t.skip('Optional local Lua interpreter is unavailable');return;
  }
  assert.equal(check.status,0,check.stderr||check.stdout||String(check.error));
+});
+
+
+test('natural personal replies and clarification recover the exact reported mobile exchange',()=>{
+ const greeting=kb.respond('Hi','en');
+ assert.equal(greeting.context.pending,'goal');
+ for(const phrase of ['Enjoy myself','Just me','For my own enjoyment','Personal consumption','I want to treat myself','Para sa sarili ko']){
+  const chosen=kb.respond(phrase,'en',greeting.context);
+  assert.equal(chosen.context.goal,'personal',phrase);
+  assert.equal(chosen.context.pending,'flavor',phrase);
+  assert.equal(chosen.topics[0],'recommend',phrase);
+  const recovery=kb.respond('What do you mean','en',chosen.context);
+  assert.equal(recovery.context.goal,'personal');
+  assert.equal(recovery.context.pending,'flavor');
+  assert.equal(recovery.topics[0],'clarify');
+  assert.notEqual(recovery.reply,chosen.reply);
+  assert.match(recovery.reply,/Vanilla Latte/);
+  assert.ok(!recovery.reply.includes('Could you tell me a little more'));
+ }
+});
+
+test('contextual family shortlist, ordinal choice and purchase follow-up work without AI',()=>{
+ let result=kb.respond('Enjoy myself','en',kb.respond('Hi','en').context);
+ result=kb.respond('Coffee-inspired names','en',result.context);
+ assert.deepEqual(result.context.options,['macchiato','criollo-cacao','criollo-salted-caramel']);
+ assert.equal(result.context.product,null);
+ assert.match(result.reply,/Ube Macchiato/);
+ assert.match(result.reply,/Ube Criollo Cacao/);
+ assert.match(result.reply,/Ube Criollo with Salted Caramel/);
+ assert.deepEqual(kb.suggestionsFor(result.context,'en').slice(0,3),['Ube Macchiato','Ube Criollo Cacao','Ube Criollo with Salted Caramel']);
+ result=kb.respond('the second one','en',result.context);
+ assert.equal(result.context.product,'Ube Criollo Cacao');
+ assert.equal(result.context.pending,'order');
+ result=kb.respond('2 boxes','en',result.context);
+ assert.equal(result.context.quantity,2);
+ assert.equal(result.topics[0],'order');
+ assert.match(result.reply,/No order has been placed/);
+ const switched=kb.respond('Vanilla Latte','en',result.context);
+ assert.equal(switched.context.product,'Vanilla Latte');
+ assert.equal(switched.context.quantity,undefined);
+});
+
+test('uncertain choices get concrete safe suggestions, not an endless clarification loop',()=>{
+ let result=kb.respond('For myself','en',kb.respond('Hi','en').context);
+ result=kb.respond("I don't know yet",'en',result.context);
+ assert.equal(result.context.pending,'flavor');
+ assert.deepEqual(result.context.options,['macchiato','vanilla','classic']);
+ assert.equal(result.context.product,null);
+ assert.match(result.reply,/Vanilla Latte/);
+ assert.doesNotMatch(result.reply,/best seller|most popular|caffeine-free/i);
+ result=kb.respond('What do you mean','en',result.context);
+ assert.deepEqual(result.context.options,['macchiato','vanilla','classic']);
+ result=kb.respond('second','en',result.context);
+ assert.equal(result.context.product,'Vanilla Latte');
+ result=kb.respond('Another variant','en',result.context);
+ assert.equal(result.context.product,null);
+ assert.ok(!result.context.options.includes('vanilla'));
+});
+
+test('trade journey asks for missing information and does not lose selected variant',()=>{
+ let result=kb.respond('For my business','en',kb.respond('Hi','en').context);
+ assert.equal(result.context.goal,'business');
+ assert.equal(result.context.pending,'business');
+ result=kb.respond('Vanilla Latte','en',result.context);
+ assert.equal(result.context.product,'Vanilla Latte');
+ assert.equal(result.context.pending,'quantity');
+ result=kb.respond('20 boxes','en',result.context);
+ assert.equal(result.context.quantity,20);
+ assert.equal(result.context.product,'Vanilla Latte');
+ assert.match(result.reply,/20/);
+ assert.match(result.reply,/quotation/);
+ assert.ok(result.actions.includes('contact'));
+});
+
+test('dialog options are bounded catalogue keys and cannot smuggle user data into routing',()=>{
+ const context=kb.contextOf({pending:'flavor',options:['vanilla','milk','secret@example.test','__proto__','vanilla','latte','macchiato']});
+ assert.deepEqual(context.options,['vanilla','milk','latte']);
+ assert.equal(kb.contextOf({pending:'order',options:['vanilla']}).options,undefined);
+ const projected=kb.routingInput('What do you mean, Maria Santos 09123456789','en',context);
+ assert.doesNotMatch(JSON.stringify(projected),/Maria|09123456789|secret@example/);
+ const factual=kb.respond('Is this safe for diabetes?','en',context);
+ assert.equal(factual.topics[0],'allergens');
+ assert.match(factual.reply,/not been verified/);
+});
+
+
+test('suggested next steps are actionable and family exploration does not retain a stale selection',()=>{
+ const welcome=kb.respond('Hi','en');
+ assert.equal(kb.respond('How do I enquire?','en',welcome.context).topics[0],'order');
+ assert.equal(kb.respond('Buying for home','en',welcome.context).context.goal,'personal');
+ const selected=kb.respond('I like vanilla','en');
+ const family=kb.respond('I like coffee','en',selected.context);
+ assert.equal(family.context.product,null);
+ assert.deepEqual(family.context.options,['macchiato','criollo-cacao','criollo-salted-caramel']);
+ const chocolate=kb.respond('Chocolate','en',welcome.context);
+ assert.equal(chocolate.context.product,null);
+ assert.deepEqual(chocolate.context.options,['criollo-cacao']);
+ assert.match(chocolate.reply,/Ube Criollo Cacao/);
+ assert.doesNotMatch(chocolate.reply,/contains chocolate|is chocolate flavored/i);
 });

@@ -42,7 +42,7 @@ const rules=[
  ['payment',/\b(pay\w*|gcash|maya|cod|bank transfer|cash on delivery|bayad)\b/i],
  ['prepare',/\b(prepar\w*|recipe|mix\w*|how to make|hot|iced|ice|water|timpla\w*|tubig|mainit|malamig)\b/i],
  ['pack',/\b(packag\w*|sachet\w*|grams?|weight|box|carton|ilang piraso)\b/i],
- ['order',/\b(order\w*|buy|purchase|stock|available|availability|bili\w*|saan mabibili|where to buy|meron ba)\b/i],
+ ['order',/\b(order\w*|buy|purchase|stock|available|availability|enquir\w*|inquir\w*|bili\w*|saan mabibili|where to buy|meron ba)\b/i],
  ['taste',/\b(sweet\w*|cream\w*|strong\w*|intensity|taste|tamis|matamis|mapait|lasa)\b/i],
  ['milk',/\b(light lavender|ube milk)\b/i],
  ['recommend',/\b(recommend\w*|suggest\w*|best|try|choose|favorite|masarap|alin|ano mas)\b/i],
@@ -78,6 +78,67 @@ function language(value){return value==='fil'?'fil':'en'}
 function inferLanguage(message,preferred){return preferred==='fil'||/\b(?:magkano|presyo|paano|saan|ano|alin|gusto|ayaw|meron|mayroon|salamat|po|opo|kumusta|kamusta|timpla\w*|bibili|mabibili|buntis|asukal|sangkap|kalusugan|malusog|ligtas|masustansya|masustansiya)\b/i.test(message)?'fil':'en'}
 const preferences=Object.freeze({'vanilla':'vanilla','salted-caramel':'salted caramel','criollo-salted-caramel':'salted caramel','classic':'classic ube','criollo-cacao':'cacao','macchiato':'macchiato','latte':'deep ube','milk':'ube milk'});
 const preferenceNames=new Set(Object.values(preferences));
+
+// Dialog state is an allowlisted description of the last question, never a transcript.
+function goalIn(q,prior={}){
+ const s=normalise(q);
+ if(/\b(?:not for (?:my )?business|not for resale|not for selling|hindi pang negosyo)\b/.test(s))return 'personal';
+ if(/\b(?:not for myself|not for personal use|hindi para sa sarili)\b/.test(s))return 'business';
+ const personal=/\b(?:for (?:myself|me|my family|personal use|my own enjoyment)|(?:enjoy|treat|pamper) myself|(?:just|only) (?:me|myself)|my own use|personal use|for personal enjoyment|for (?:my )?home|at home for myself|for my family|sarili ko|para sa akin|pang sarili|pang personal|pang bahay|personal consumption)\b/.test(s)||s==='personal'||s==='myself'||s==='personal enjoyment';
+ const business=/\b(?:for (?:my )?(?:business|cafe|shop|hotel|restaurant|store|customers|resale)|my (?:cafe|shop|hotel|restaurant|business)|resell\w*|distribut\w*|wholesale|negosyo|pang negosyo|pang benta|para sa business|for selling|for retail)\b/.test(s)||s==='business'||s==='commercial use';
+ if(personal&&business)return null;
+ if(personal)return 'personal';
+ if(business)return 'business';
+ if(prior.pending==='goal'&&/^(?:personal|for me|me|sarili|personal lang|pang akin|ako lang|my family)$/.test(s))return 'personal';
+ return null;
+}
+const isConfused=q=>/^(?:what (?:do you mean|does that mean)|what do you mean by that|i (?:do not|don t|dont) understand|not sure what you mean|can you explain|please explain|explain|huh|ano(?:ng)? ibig sabihin(?: mo)?|anong ibig mong sabihin|di ko gets|hindi ko maintindihan|paki explain)(?: please| po)?$/.test(normalise(q));
+const isUndecided=q=>/^(?:(?:i (?:am|m) )?(?:not sure|undecided|new to (?:this|ube))|i (?:do not|don t|dont) know(?: yet)?|anything|surprise me|you (?:choose|decide|pick)|your choice|recommend something|help me choose(?: a flavor)?|kahit ano|ikaw na|di ko alam|hindi ko alam|wala pa akong napili|baguhan ako)(?: please| po)?$/.test(normalise(q));
+const discoveryOnly=topics=>topics.every(id=>['unknown','brand','catalog','recommend','milk','clarify','trade'].includes(id));
+function familyOptions(q){
+ const s=normalise(q);
+ if(/^(?:(?:i (?:like|prefer|want|love)|gusto ko(?: ng| ang)?) )?(?:coffee(?: inspired(?: drinks| names)?)?|cafe(?: collection)?|coffee style|kape)(?: please| po)?$/.test(s))return catalogue.products.filter(p=>p.family==='cafe').map(p=>p.key);
+ if(/^(?:(?:i (?:like|prefer|want|love)|gusto ko(?: ng| ang)?) )?(?:caramel|caramel options|caramel variants)(?: please| po)?$/.test(s))return ['criollo-salted-caramel','salted-caramel'];
+ if(/^(?:(?:i (?:like|prefer|want|love)|gusto ko(?: ng| ang)?) )?(?:ube|ube collection|signature ube|ube options|ube variants)(?: please| po)?$/.test(s))return ['classic','latte','milk'];
+ if(/^(?:(?:i (?:like|prefer|want|love)|gusto ko(?: ng| ang)?) )?(?:chocolate|chocolate flavored|tsokolate)(?: please| po)?$/.test(s))return ['criollo-cacao'];
+ return [];
+}
+function orderedChoice(q,prior){
+ const s=normalise(q),options=prior.options||[];
+ const m=s.match(/^(?:(?:the )?(first|second|third|1st|2nd|3rd|una|pangalawa|pangatlo)(?: one| option| choice| variant)?|option ([123])|number ([123]))(?: please| po)?$/);
+ if(!m||!options.length)return null;
+ const index=m[2]||m[3]?Number(m[2]||m[3])-1:({first:0,'1st':0,una:0,second:1,'2nd':1,pangalawa:1,third:2,'3rd':2,pangatlo:2})[m[1]];
+ return catalogue.byKey[options[index]]?.name||null;
+}
+function choiceReply(keys,fil){
+ const names=keys.map(key=>catalogue.byKey[key].name);
+ return (fil?'Narito ang mga variant na puwede mong tingnan: ':'Here '+(names.length===1?'is one name':names.length===2?'are two names':'are three names')+' from our collection to explore: ')+names.join('; ')+'. '+(fil?'Alin ang interesado ka? Ang eksaktong lasa at ingredients ay kailangan pang kumpirmahin.':'Which one catches your interest? The exact flavor profile and ingredients still need confirmation.');
+}
+function recoveryReply(prior,fil){
+ const p=prior.product;
+ if(prior.pending==='goal')return fil?'Ang ibig kong sabihin: para sa sarili mo ba ang drinks, o gusto mong magtanong tungkol sa pagbebenta o supply sa business?':'I mean whether you are choosing drinks for yourself, or asking about selling or serving them in a business.';
+ if(prior.pending==='flavor'){
+  if(prior.options?.length)return fil?'Pumili lang ng isa sa mga variant na ito: '+prior.options.map(k=>catalogue.byKey[k].name).join(', ')+'. Maaari mo ring sabihin kung hindi ka pa sigurado.':'I was offering you a few specific options: '+prior.options.map(k=>catalogue.byKey[k].name).join(', ')+'. You can choose by name or say you are not sure.';
+  return fil?'Tinutulungan kitang pumili batay sa mga pangalan ng variants. Halimbawa, Vanilla Latte, Ube Macchiato o Classic Ube Latte. Hindi mo kailangang alam na ang gusto mo.':'I was asking which product name appeals to you. For example, Vanilla Latte, Ube Macchiato or Classic Ube Latte. You do not need to have a preference yet; I can show a few options.';
+ }
+ if(prior.pending==='quantity')return fil?'Ilang piraso o pack ang gusto mong itanong'+(p?' para sa '+p:'')+'? Halimbawa, 2 kahon. Kumpirmahin pa ng team ang pack format at presyo.':'I was asking for your approximate quantity'+(p?' of '+p:'')+'. For example, 2 boxes. The team will confirm the pack format and price.';
+ if(prior.pending==='order')return fil?'Kung interesado ka sa '+(p||'napiling variant')+', matutulungan kitang maghanda ng message para humingi ng presyo at stock. Hindi ito awtomatikong order.':'If you are interested in '+(p||'that variant')+', I can help prepare a message requesting a price and availability. This does not place an order.';
+ if(prior.pending==='business')return fil?'Puwede tayong maghanda ng business enquiry tungkol sa gustong variants at quantity. Ang team ang magkukumpirma ng presyo at supply terms.':'I can help you prepare a business enquiry with the variants and approximate quantity you need. Our team confirms pricing and supply terms.';
+ return fil?'Maaari kitang tulungan pumili ng variant o maghanda ng enquiry. Para sa sarili mo ba o para sa business?':'Tell me a little more about your goal: are you choosing drinks for yourself, or exploring a business enquiry?';
+}
+function suggestionsFor(value,lang){
+ const c=contextOf(value),fil=language(lang)==='fil';
+ if(c.pending==='goal')return fil?['Para sa sarili ko','Para sa business ko','Ipakita ang walong variants']:['For myself','For my business','Show all eight variants'];
+ if(c.pending==='flavor'){
+  if(c.options?.length)return [...c.options.map(k=>catalogue.byKey[k].name),fil?'Ipakita ang walong variants':'Show all eight variants'];
+  return fil?['Coffee-inspired names','Vanilla','Caramel','Ube collection','Kahit ano']:['Coffee-inspired names','Vanilla','Caramel','Ube collection','Surprise me'];
+ }
+ if(c.pending==='order')return fil?['Sige','Magkano?','Ibang variant']:['Yes please','How much?','Another variant'];
+ if(c.pending==='quantity')return fil?['1 kahon','2 kahon','Hindi pa sigurado']:['1 box','2 boxes','Not sure yet'];
+ if(c.pending==='business')return fil?['Ipakita ang walong variants','Magkano?','Paano mag-enquire?']:['Show all eight variants','Request a quotation','How do I enquire?'];
+ return fil?['Alin ang puwedeng subukan?','Magkano?','Paano bumili?']:['Help me choose a flavor','How much?','How do I enquire?'];
+}
+
 function contextOf(value){
  const input=value&&typeof value==='object'&&!Array.isArray(value)?value:{};
  const product=catalogue.findProduct(input.product);
@@ -85,7 +146,8 @@ function contextOf(value){
  if(['personal','business'].includes(input.goal))ctx.goal=input.goal;
  if(Number.isSafeInteger(input.quantity)&&input.quantity>=1&&input.quantity<=9999)ctx.quantity=input.quantity;
  if(preferenceNames.has(input.preference))ctx.preference=input.preference;
- if(['order','flavor','quantity','business'].includes(input.pending))ctx.pending=input.pending;
+ if(['goal','order','flavor','quantity','business'].includes(input.pending))ctx.pending=input.pending;
+ if(ctx.pending==='flavor'&&Array.isArray(input.options)){const keys=[...new Set(input.options.filter(key=>typeof key==='string'&&Object.hasOwn(catalogue.byKey,key)))].slice(0,3);if(keys.length)ctx.options=keys;}
  if(Array.isArray(input.recentTopics))ctx.recentTopics=input.recentTopics.filter(hasTopic).slice(-4);
  return ctx;
 }
@@ -97,25 +159,27 @@ function answer(ids,lang){
 }
 function respond(message,preferred,previous={},selected){
  const q=String(message||'').trim().slice(0,600),lang=inferLanguage(q,preferred),fil=lang==='fil',prior=contextOf(previous);
- const mentioned=productIn(q),rejected=mentioned&&/\b(?:do not like|don't like|dont like|dislike|not (?:keen on|interested in)|ayaw)\b/i.test(q);
+ const mentioned=productIn(q)||orderedChoice(q,prior),rejected=mentioned&&/\b(?:do not like|don't like|dont like|dislike|not (?:keen on|interested in)|don['’]?t want|do not want|ayaw|ayoko)\b/i.test(q);
  const named=rejected?null:mentioned,product=named||(rejected&&prior.product===mentioned?null:prior.product);
  const local=classify(q),social=['greeting','thanks','identity'].includes(local[0]);
  let topics=Array.isArray(selected)?selected.filter(hasTopic).slice(0,2):local;
  if(!topics.length)topics=local;
  const next={...prior,product};
- if(!social)delete next.pending;
+ if(!social){delete next.pending;delete next.options;}
+ if(named&&prior.product&&named!==prior.product){delete next.quantity;delete next.preference;}
  if(rejected)delete next.preference;
- if(/\b(?:for (?:myself|me|my family)|personal use|sarili ko|para sa akin)\b/i.test(q))next.goal='personal';
- if(/\b(?:my (?:cafe|café|shop|hotel|restaurant|business)|resell\w*|distribut\w*|wholesale|negosyo)\b/i.test(q))next.goal='business';
+ const declaredGoal=goalIn(q,prior);
+ if(declaredGoal){if(prior.goal&&prior.goal!==declaredGoal)delete next.quantity;next.goal=declaredGoal;}
  const bareQuantity=q.match(/^([1-9]\d{0,3})(?:\s*(?:boxes|box|cartons?|kahon|packs?|sachets?))?(?:\s+(?:please|po))?[!.?\s]*$/i);
  const quantity=q.match(/(?:^|[^\w.+,\-])([1-9]\d{0,3})\s*(?:boxes|box|cartons?|kahon)\b/i)||((prior.pending==='quantity'||product)?bareQuantity:null);
  if(quantity)next.quantity=Number(quantity[1]);
  const namedProduct=catalogue.findProduct(named);
  const expressedPreference=namedProduct&&(/\b(?:like|love|prefer|gusto|type|enjoy|hanap)\b/i.test(q)||prior.pending==='flavor');
  if(expressedPreference)next.preference=preferences[namedProduct.key];
- if(next.goal==='personal'&&next.goal!==prior.goal&&local.every(x=>['unknown','brand'].includes(x)))topics=['recommend'];
- if(next.goal==='business'&&next.goal!==prior.goal&&local.every(x=>['unknown','brand','trade'].includes(x)))topics=['trade'];
- if(expressedPreference&&local.every(x=>['unknown','catalog','brand','recommend','taste','milk'].includes(x)))topics=local.includes('taste')?['recommend','taste']:['recommend'];
+ if(declaredGoal==='personal'&&discoveryOnly(local))topics=['recommend'];
+ if(declaredGoal==='business'&&discoveryOnly(local))topics=['trade'];
+ if(next.goal==='business'&&prior.pending==='business'&&named&&discoveryOnly(local))topics=['trade'];
+ if(expressedPreference&&next.goal!=='business'&&local.every(x=>['unknown','catalog','brand','recommend','taste','milk'].includes(x)))topics=local.includes('taste')?['recommend','taste']:['recommend'];
  if(rejected&&local.every(x=>['unknown','catalog','brand','recommend','taste','milk'].includes(x)))topics=['recommend'];
  if(prior.pending==='order'&&/^(?:yes|sure|okay|ok|opo|oo|sige)(?: please| po)?[!.?\s]*$/i.test(q))topics=['order'];
  if(prior.pending==='order'&&/^(?:no|not now|no thanks|hindi|wag muna)[!.?\s]*$/i.test(q))topics=['thanks'];
@@ -131,11 +195,12 @@ function respond(message,preferred,previous={},selected){
  if(named&&prior.topic&&['price','order','prepare','delivery','pack','ingredients','allergens','nutrition','taste'].includes(prior.topic)&&topics.every(x=>['catalog','milk','unknown','brand'].includes(x))&&!/\b(what is|ano ang|variants|flavou?rs|list|collection|menu)\b/i.test(q))topics=[prior.topic];
  if(topics.length>1&&topics.some(x=>!['catalog','brand','milk'].includes(x)))topics=topics.filter(x=>!['catalog','brand','milk'].includes(x));
  const result=answer(topics,lang),topic=result.topics[0];let reply=result.reply;
+ if(topic==='greeting'&&!prior.product&&!prior.goal)next.pending='goal';
  if(topic==='greeting'&&(prior.product||prior.goal))reply=fil?'Hi ulit! '+(prior.product?'Pinag-uusapan natin ang '+prior.product+'. ':'')+'Gusto mo bang ituloy ang pagpili o maghanda ng enquiry?':'Hi again! '+(prior.product?'We were discussing '+prior.product+'. ':'')+'Would you like to keep exploring or prepare an enquiry?';
  if(topic==='price')reply=fil?(product?'Para sa '+product+', wala pa akong kumpirmadong presyo. ':'Wala pa akong kumpirmadong price list. ')+'Anong quantity ang balak mong kunin? Makukumpirma ng team ang available pack format at quotation.':(product?'I don’t have a confirmed price for '+product+' yet. ':'I don’t have the current price list yet. ')+'What quantity are you considering? Our team can confirm the available pack format and a quotation.';
  if(topic==='recommend'){
   if(named)reply=fil?'Dahil binanggit mo ang '+named+', puwede nating tingnan ang variant na iyon. Gusto mo bang maghanda ng enquiry para dito?':'Since you mentioned '+named+', you could explore that named variant. Would you like help preparing an enquiry about it?';
-  else reply=fil?(rejected?'Maaari tayong tumingin sa ibang variant. ':'')+'Anong pangalan ang interesado ka — vanilla, salted caramel, cacao, macchiato, classic ube, deep ube o Ube Milk?':(rejected?'We can explore another variant. ':'')+'Which named variant interests you — vanilla, salted caramel, cacao, macchiato, classic ube, deep ube or Ube Milk?';
+  else reply=fil?(rejected?'Maaari tayong tumingin sa ibang variant. ':next.goal==='personal'?'Sige, para sa sarili mo! ':'')+'Aling mga pangalan ang gusto mong tingnan: coffee-inspired, vanilla, caramel, o ube? Kung hindi ka pa sigurado, puwede kitang bigyan ng ilang options.':(rejected?'We can explore another variant. ':next.goal==='personal'?'Great, something for yourself! ':'')+'Which names appeal to you: coffee-inspired names, vanilla, caramel, or ube? If you’re not sure, I can show you a few options.';
   next.pending=named?'order':'flavor';
  }
  if(topic==='price'&&!next.quantity)next.pending='quantity';
@@ -143,11 +208,40 @@ function respond(message,preferred,previous={},selected){
  if(topic==='order'&&product)reply=fil?(next.quantity?'Noted ang hiling mong quantity na '+next.quantity+' para sa '+product+'. Puwede':'Para sa '+product+', puwede')+' mong ihanda ang enquiry para sa team. Sila ang magkukumpirma ng available pack format, presyo, stock at delivery bago ka umorder. Hindi pa ito isang order.':(next.quantity?'I’ve noted your requested quantity of '+next.quantity+' for '+product+'. You can':'For '+product+', you can')+' prepare an enquiry for our team. They’ll confirm the available pack format, price, stock and delivery arrangements before you order. No order has been placed.';
  if(topic==='price'&&next.quantity)reply=fil?'Noted ang hiling mong quantity na '+next.quantity+(product?' para sa '+product:'')+'. Wala pa akong confirmed na presyo. Maaari mong ihanda ang enquiry para makumpirma ng team ang available pack format at quotation.':'I’ve noted your requested quantity of '+next.quantity+(product?' for '+product:'')+'. I don’t have confirmed pricing yet. You can prepare an enquiry so the team can confirm the available pack format and a quotation.';
  if(topic==='trade'&&next.goal==='business')reply=fil?'Matutulungan kitang maghanda ng business enquiry. '+(next.quantity?'Noted ang hiling mong quantity na '+next.quantity+'. ':'')+'Aling variants'+(next.quantity?'':' at tantiyang quantity')+' ang gusto mong itanong sa team? Kailangan pa nilang kumpirmahin ang pack format, presyo at supply terms.':'I can help you prepare a business enquiry. '+(next.quantity?'I’ve noted your requested quantity of '+next.quantity+'. ':'')+'Which variants'+(next.quantity?'':' and approximate quantity')+' would you like to ask the team about? They still need to confirm the pack format, pricing and supply terms.';
- if(topic==='unknown')reply=fil?'Gusto kong makatulong. Maaari mo bang sabihin kung anong variant o detalye ang tinutukoy mo?':'I’d like to help. Could you tell me a little more about what you’re looking for?';
+  if(topic==='unknown'||topic==='clarify'){
+  next.pending=prior.pending||(prior.product?'order':prior.goal==='business'?'business':prior.goal==='personal'?'flavor':'goal');
+  if(next.pending==='flavor'&&prior.options)next.options=prior.options;
+  reply=recoveryReply({...next,product:prior.product||next.product},fil);
+ }
+ // Resolve the customer's reply to the previous question, without guessing facts.
+ if(discoveryOnly(local)&&!declaredGoal&&!social&&!rejected){
+  const family=!named?familyOptions(q):[];
+  const multi=productsIn(q).map(p=>p.key);
+  const undecided=isUndecided(q)||/^(?:not sure yet|hindi pa sigurado|i am not sure yet|i m not sure yet)$/.test(normalise(q));
+  const other=/^(?:another variant|different flavor|something else|other options|ibang variant|iba naman)(?: please| po)?$/.test(normalise(q));
+  if(isConfused(q)){
+   next.pending=prior.pending||(prior.product?'order':prior.goal==='business'?'business':prior.goal==='personal'?'flavor':'goal');
+   if(next.pending==='flavor'&&prior.options)next.options=prior.options;
+   reply=recoveryReply({...next,product:prior.product||next.product},fil);
+   result.topics=['clarify'];result.actions=[];
+  }else if(undecided&&prior.pending==='quantity'){
+   next.pending='quantity';reply=fil?'Okay lang kung hindi pa sigurado. Maaari kang humingi muna ng quotation at kumpirmahin ang quantity sa team.':'No problem if you do not know the quantity yet. You can request a quotation first and confirm the quantity with our team.';result.topics=['clarify'];result.actions=['contact'];
+  }else if(family.length||multi.length>1||(undecided&&(!prior.pending||['goal','flavor','order'].includes(prior.pending)))||other){
+   const keys=family.length?family:multi.length>1?multi.slice(0,3):other?['macchiato','classic','milk'].filter(k=>catalogue.byKey[k].name!==prior.product):['macchiato','vanilla','classic'];
+   next.product=null;delete next.preference;delete next.quantity;
+   next.pending='flavor';next.options=keys;reply=choiceReply(keys,fil);result.topics=['recommend'];result.actions=['collection'];
+  }
+ }
+ if(topic==='trade'&&next.goal==='business'&&next.product){
+  reply=fil?'Para sa business enquiry tungkol sa '+next.product+', '+(next.quantity?'noted ang quantity na '+next.quantity+'. Ihanda ang enquiry at kumpirmahin ang quotation at supply terms sa team.':'anong tantiyang quantity ang kailangan mo? Kumpirmahin pa ng team ang presyo at supply terms.'):'For your business enquiry about '+next.product+', '+(next.quantity?'I’ve noted your requested quantity of '+next.quantity+'. Prepare an enquiry so our team can confirm a quotation and supply terms.':'what approximate quantity do you need? Our team will confirm pricing and supply terms.');
+  next.pending=next.quantity?'business':'quantity';result.actions=['trade','contact'];
+ }
  if(topic==='catalog'&&named&&!/\b(variants|flavou?rs|list|collection|menu|walo)\b/i.test(q))reply=fil?named+' ay bahagi ng walong variants ng Euroblend. Ano ang gusto mong malaman tungkol dito — presyo, product information, o paano mag-enquire?':named+' is part of Euroblend’s eight-variant collection. What would you like to know about it — price, product information, or how to enquire?';
  if(result.topics.length>1&&reply!==result.reply)reply+='\n\n'+entries[result.topics[1]][lang];
  next.recentTopics=[...(prior.recentTopics||[]),...result.topics].slice(-4);
- return {...result,reply,language:lang,context:{...next,topic:['greeting','thanks','identity','unknown','clarify'].includes(topic)?prior.topic:topic}};
+ const finalTopic=result.topics[0];
+ if(next.pending!=='flavor')delete next.options;
+ return {...result,reply,language:lang,context:contextOf({...next,topic:['greeting','thanks','identity','unknown','clarify'].includes(finalTopic)?prior.topic:finalTopic})};
 }
 // This deliberately lossy projection is the ONLY customer input sent to a model.
 // It contains fixed category IDs and approved product keys, never chat text or contact details.
@@ -155,8 +249,9 @@ function routingInput(message,preferred,previous={},fallback=respond(message,pre
  const q=String(message||'').trim().slice(0,600),prior=contextOf(previous),current=contextOf(fallback.context);
  const signals=[];
  if(/\b(?:customers?|guests?|patrons?|clients?|customer ko|customers ko|mga customer|bisita|paninda|ibenta)\b/i.test(q))signals.push('business_audience');
- if(/\b(?:for (?:myself|me|my family)|personal use|sarili ko|para sa akin)\b/i.test(q))signals.push('personal_use');
- if(/\b(?:my (?:cafe|café|shop|hotel|restaurant|business)|resell\w*|distribut\w*|wholesale|negosyo)\b/i.test(q))signals.push('business_use');
+ const declaredGoal=goalIn(q,prior);
+ if(declaredGoal==='personal')signals.push('personal_use');
+ if(declaredGoal==='business')signals.push('business_use');
  if(/\b(?:like|love|prefer|gusto|type|enjoy|hanap)\b/i.test(q))signals.push('preference');
  if(/\b(?:recommend\w*|suggest\w*|choose|try|alin|ano mas)\b/i.test(q))signals.push('discovery');
  if(/^(?:what about|how about|and|paano naman|eh|ito|iyon|that one)\b/i.test(q))signals.push('follow_up');
@@ -175,5 +270,5 @@ function routingInput(message,preferred,previous={},fallback=respond(message,pre
   previousTopic:prior.topic,hasQuantity:Boolean(current.quantity),recentTopics:prior.recentTopics||[]
  };
 }
-return {products,entries,classify,answer,language,inferLanguage,contextOf,productIn,productsIn,respond,routingInput};
+return {products,entries,classify,answer,language,inferLanguage,contextOf,productIn,productsIn,respond,routingInput,suggestionsFor};
 });
