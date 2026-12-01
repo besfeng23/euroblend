@@ -18,18 +18,40 @@ for i=1,3 do
  if count==1 then redis.call('EXPIRE',KEYS[i],i==3 and 120 or 172800) end
 end
 return 1`;
-function quotaConfig(env){
+function quotaLimits(env){
  const daily=Number(env.CONCIERGE_DAILY_LIMIT);
  const clientDaily=Number(env.CONCIERGE_CLIENT_DAILY_LIMIT??Math.min(daily,20));
  const clientMinute=Number(env.CONCIERGE_CLIENT_MINUTE_LIMIT??Math.min(clientDaily,4));
  if(!Number.isSafeInteger(daily)||daily<1||daily>500||!Number.isSafeInteger(clientDaily)||clientDaily<1||clientDaily>100||!Number.isSafeInteger(clientMinute)||clientMinute<1||clientMinute>10)return null;
- if(typeof env.CONCIERGE_REDIS_URL!=='string'||typeof env.CONCIERGE_REDIS_TOKEN!=='string'||!env.CONCIERGE_REDIS_TOKEN)return null;
+ return {daily,clientDaily:Math.min(daily,clientDaily),clientMinute:Math.min(daily,clientDaily,clientMinute)};
+}
+const redisConfigured=env=>env.CONCIERGE_REDIS_URL!==undefined||env.CONCIERGE_REDIS_TOKEN!==undefined;
+const supabaseConfigured=env=>env.CONCIERGE_QUOTA_SUPABASE_URL!==undefined||env.CONCIERGE_QUOTA_SUPABASE_KEY!==undefined||env.CONCIERGE_QUOTA_TOKEN!==undefined;
+function quotaConfig(env){
+ const limits=quotaLimits(env);
+ if(!limits)return null;
+ // Exactly one quota backend may be configured. Ambiguity fails closed.
+ if(redisConfigured(env)===supabaseConfigured(env))return null;
+ if(redisConfigured(env)){
+  if(typeof env.CONCIERGE_REDIS_URL!=='string'||typeof env.CONCIERGE_REDIS_TOKEN!=='string'||!env.CONCIERGE_REDIS_TOKEN)return null;
+  try{
+   const url=new URL(env.CONCIERGE_REDIS_URL);
+   if(url.protocol!=='https:'||!url.hostname.endsWith('.upstash.io')||url.username||url.password||url.port||url.search||url.hash||url.pathname!=='/')return null;
+   return {backend:'redis',url:url.origin,...limits};
+  }catch{return null}
+ }
+ // Supabase backend: a public project key plus a single-purpose reservation
+ // token. The database stores only the token's SHA-256 verifier, and the
+ // token can do nothing except call the reservation function.
+ if(typeof env.CONCIERGE_QUOTA_SUPABASE_URL!=='string'||typeof env.CONCIERGE_QUOTA_SUPABASE_KEY!=='string'||!/^[A-Za-z0-9._-]{20,1024}$/.test(env.CONCIERGE_QUOTA_SUPABASE_KEY)||typeof env.CONCIERGE_QUOTA_TOKEN!=='string'||!/^[A-Za-z0-9_-]{43,128}$/.test(env.CONCIERGE_QUOTA_TOKEN))return null;
  try{
-  const url=new URL(env.CONCIERGE_REDIS_URL);
-  if(url.protocol!=='https:'||!url.hostname.endsWith('.upstash.io')||url.username||url.password||url.port||url.search||url.hash||url.pathname!=='/')return null;
-  return {url:url.origin,daily,clientDaily:Math.min(daily,clientDaily),clientMinute:Math.min(daily,clientDaily,clientMinute)};
+  const url=new URL(env.CONCIERGE_QUOTA_SUPABASE_URL);
+  if(url.protocol!=='https:'||!/^[a-z0-9]{20}\.supabase\.co$/.test(url.hostname)||url.username||url.password||url.port||url.search||url.hash||url.pathname!=='/')return null;
+  return {backend:'supabase',url:url.origin+'/rest/v1/rpc/euroblend_concierge_reserve',...limits};
  }catch{return null}
 }
+// Keyed digest secret for the daily rotating client identity.
+const identityKey=env=>redisConfigured(env)?env.CONCIERGE_REDIS_TOKEN:env.CONCIERGE_QUOTA_TOKEN;
 function clientNetwork(address){
  if(typeof address!=='string'||address.length>64)return null;
  const raw=address.trim();
@@ -46,18 +68,26 @@ function clientNetwork(address){
  return words.slice(0,4).map(word=>word.padStart(4,'0')).join(':')+'::/64';
 }
 function clientIdentity(req,env=process.env,now=new Date()){
- if(typeof env.CONCIERGE_REDIS_TOKEN!=='string'||!env.CONCIERGE_REDIS_TOKEN||!(now instanceof Date)||!Number.isFinite(now.getTime()))return null;
+ const key=identityKey(env);
+ if(typeof key!=='string'||!key||!(now instanceof Date)||!Number.isFinite(now.getTime()))return null;
  // Vercel provides this header. Outside Vercel, use the socket peer only;
  // never accept a browser-supplied forwarding header as a quota identity.
  const address=env.VERCEL==='1'?req.headers?.['x-vercel-forwarded-for']:req.socket?.remoteAddress;
  const network=clientNetwork(address);
  if(!network)return null;
- return createHmac('sha256',env.CONCIERGE_REDIS_TOKEN).update('euroblend-concierge-client-v1\0'+now.toISOString().slice(0,10)+'\0'+network).digest('hex');
+ return createHmac('sha256',key).update('euroblend-concierge-client-v1\0'+now.toISOString().slice(0,10)+'\0'+network).digest('hex');
 }
 async function reserveQuota(env,fetcher,clientScope,now=new Date()){
  const config=quotaConfig(env);
  if(!config||typeof clientScope!=='string'||!/^[a-f0-9]{64}$/.test(clientScope)||!(now instanceof Date)||!Number.isFinite(now.getTime()))return false;
  try{
+  if(config.backend==='supabase'){
+   // The database derives the UTC day and minute from its own clock, holds a
+   // transaction-scoped lock and checks all three caps before any increment.
+   const r=await fetcher(config.url,{method:'POST',redirect:'error',headers:{apikey:env.CONCIERGE_QUOTA_SUPABASE_KEY,Authorization:'Bearer '+env.CONCIERGE_QUOTA_SUPABASE_KEY,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({p_token:env.CONCIERGE_QUOTA_TOKEN,p_client:clientScope,p_daily:config.daily,p_client_daily:config.clientDaily,p_client_minute:config.clientMinute}),signal:AbortSignal.timeout(2500)});
+   if(!r.ok)return false;
+   return (await r.json())===true;
+  }
   const day=now.toISOString().slice(0,10),minute=Math.floor(now.getTime()/60000);
   const keys=['euroblend:concierge:'+day,'euroblend:concierge:client:'+day+':'+clientScope,'euroblend:concierge:minute:'+minute+':'+clientScope];
   const r=await fetcher(config.url,{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+env.CONCIERGE_REDIS_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(['EVAL',limitScript,3,...keys,config.daily,config.clientDaily,config.clientMinute]),signal:AbortSignal.timeout(2500)});
@@ -65,6 +95,26 @@ async function reserveQuota(env,fetcher,clientScope,now=new Date()){
   const data=await r.json();
   return data?.result===1&&!data.error;
  }catch{return false}
+}
+// Gemini 3 models think by default. With a 128-token output cap, default
+// thinking consumed the budget and ended with MAX_TOKENS (measured 1 Dec 2026),
+// so routing silently fell back to guide mode. Routing needs no reasoning.
+function thinkingFor(model){
+ return /^gemini-3/i.test(model||'')?{thinkingConfig:{thinkingLevel:'minimal'}}:{};
+}
+// Supabase proxy: one RPC validates the request, atomically reserves quota and
+// only then calls Gemini with the Vault-held key. Anything but an explicit
+// reserved 200 response is treated as failure.
+async function routeViaSupabase(env,fetcher,clientScope,request){
+ const config=quotaConfig(env);
+ if(!config||config.backend!=='supabase'||typeof clientScope!=='string'||!/^[a-f0-9]{64}$/.test(clientScope))return null;
+ try{
+  const r=await fetcher(config.url.replace(/euroblend_concierge_reserve$/,'euroblend_concierge_route'),{method:'POST',redirect:'error',headers:{apikey:env.CONCIERGE_QUOTA_SUPABASE_KEY,Authorization:'Bearer '+env.CONCIERGE_QUOTA_SUPABASE_KEY,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({p_token:env.CONCIERGE_QUOTA_TOKEN,p_client:clientScope,p_daily:config.daily,p_client_daily:config.clientDaily,p_client_minute:config.clientMinute,p_model:env.GEMINI_MODEL,p_request:request}),signal:AbortSignal.timeout(4000)});
+  if(!r.ok)return null;
+  const data=await r.json();
+  if(!data||typeof data!=='object'||Array.isArray(data)||data.reserved!==true||data.status!==200||!data.body||typeof data.body!=='object')return null;
+  return data.body;
+ }catch{return null}
 }
 function parseRoute(data,routing){
  const candidate=data?.candidates?.[0];
@@ -82,21 +132,35 @@ async function resolve(message,lang,env=process.env,fetcher=fetch,context={},cli
  const fallback={...kb.respond(message,lang,context),mode:'guide'};
  // Explicit activation, the existing approved model/key and a functioning
  // atomic quota store are all required. No additional provider is introduced.
- if(env.CONCIERGE_AI_ENABLED!=='true'||typeof env.GEMINI_API_KEY!=='string'||!env.GEMINI_API_KEY||!/^gemini-[a-z0-9][a-z0-9.-]{1,70}$/i.test(env.GEMINI_MODEL||''))return fallback;
+ // Two provider paths, never both: a server-side GEMINI_API_KEY, or the
+ // Supabase proxy where the key stays in Vault and the database reserves quota
+ // atomically before it calls Gemini.
+ const proxy=env.CONCIERGE_GEMINI_PROXY==='supabase';
+ if(env.CONCIERGE_AI_ENABLED!=='true'||!/^gemini-[a-z0-9][a-z0-9.-]{1,70}$/i.test(env.GEMINI_MODEL||''))return fallback;
+ if(proxy?env.GEMINI_API_KEY!==undefined:(typeof env.GEMINI_API_KEY!=='string'||!env.GEMINI_API_KEY))return fallback;
+ if(env.CONCIERGE_GEMINI_PROXY!==undefined&&!proxy)return fallback;
  if(!fallback.topics.every(topic=>discoveryTopics.has(topic)))return fallback;
  const routing=kb.routingInput(message,lang,context,fallback);
  // Do not spend model calls on an empty projection or an unambiguous answer.
  if(!routing.signals.length||routing.candidateTopics.length<2)return fallback;
  try{
-  if(!await reserveQuota(env,fetcher,clientScope,now))return fallback;
-  const system='Route a Euroblend enquiry using only these fixed semantic categories. Select one or two candidateTopics and a productKey from productKeys, or none. A business audience usually needs trade guidance; an expressed named preference usually needs recommend. If the supplied cues do not resolve intent, choose clarify. Product names are not evidence of ingredients, taste, health, price or availability. Return only JSON with topics and productKey. Never generate customer-facing prose or add fields.';
-  const r=await fetcher('https://generativelanguage.googleapis.com/v1beta/models/'+env.GEMINI_MODEL+':generateContent',{
-   method:'POST',redirect:'error',headers:{'x-goog-api-key':env.GEMINI_API_KEY,'Content-Type':'application/json'},
-   body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:JSON.stringify(routing)}]}],generationConfig:{temperature:0,maxOutputTokens:128,responseMimeType:'application/json',responseSchema:{type:'OBJECT',properties:{topics:{type:'ARRAY',items:{type:'STRING',enum:routing.candidateTopics},minItems:1,maxItems:2},productKey:{type:'STRING',enum:['none',...routing.productKeys]}},required:['topics','productKey']}}}),
-   signal:AbortSignal.timeout(6500)
-  });
-  if(!r.ok)return fallback;
-  const route=parseRoute(await r.json(),routing);
+  const system='Route a Euroblend enquiry using only these fixed semantic categories. Select one or two candidateTopics and a productKey from productKeys, or none. A business audience usually needs trade guidance; an expressed named preference usually needs recommend; an explicit request for a suggestion or recommendation (the discovery signal) also needs recommend, even without a product. If the supplied cues do not resolve intent, choose clarify. Product names are not evidence of ingredients, taste, health, price or availability. Return only JSON with topics and productKey. Never generate customer-facing prose or add fields.';
+  const request={systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:JSON.stringify(routing)}]}],generationConfig:{temperature:0,maxOutputTokens:128,...thinkingFor(env.GEMINI_MODEL),responseMimeType:'application/json',responseSchema:{type:'OBJECT',properties:{topics:{type:'ARRAY',items:{type:'STRING',enum:routing.candidateTopics},minItems:1,maxItems:2},productKey:{type:'STRING',enum:['none',...routing.productKeys]}},required:['topics','productKey']}}};
+  let data;
+  if(proxy){
+   data=await routeViaSupabase(env,fetcher,clientScope,request);
+   if(!data)return fallback;
+  }else{
+   if(!await reserveQuota(env,fetcher,clientScope,now))return fallback;
+   const r=await fetcher('https://generativelanguage.googleapis.com/v1beta/models/'+env.GEMINI_MODEL+':generateContent',{
+    method:'POST',redirect:'error',headers:{'x-goog-api-key':env.GEMINI_API_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify(request),
+    signal:AbortSignal.timeout(6500)
+   });
+   if(!r.ok)return fallback;
+   data=await r.json();
+  }
+  const route=parseRoute(data,routing);
   if(!route)return fallback;
   const selectedContext=kb.contextOf(context);
   if(route.productKey!=='none')selectedContext.product=catalogue.byKey[route.productKey].name;
@@ -144,3 +208,6 @@ module.exports.validate=validate;
 module.exports.reserveQuota=reserveQuota;
 module.exports.clientIdentity=clientIdentity;
 module.exports.limitScript=limitScript;
+module.exports.quotaConfig=quotaConfig;
+module.exports.thinkingFor=thinkingFor;
+module.exports.routeViaSupabase=routeViaSupabase;
