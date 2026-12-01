@@ -107,7 +107,8 @@ function respond(message,preferred,previous={},selected){
  if(rejected)delete next.preference;
  if(/\b(?:for (?:myself|me|my family)|personal use|sarili ko|para sa akin)\b/i.test(q))next.goal='personal';
  if(/\b(?:my (?:cafe|café|shop|hotel|restaurant|business)|resell\w*|distribut\w*|wholesale|negosyo)\b/i.test(q))next.goal='business';
- const quantity=q.match(/\b([1-9]\d{0,3})\s*(?:boxes|box|cartons|kahon)\b/i)||(prior.pending==='quantity'?q.match(/^([1-9]\d{0,3})[!.?\s]*$/):null);
+ const bareQuantity=q.match(/^([1-9]\d{0,3})(?:\s*(?:boxes|box|cartons?|kahon|packs?|sachets?))?(?:\s+(?:please|po))?[!.?\s]*$/i);
+ const quantity=q.match(/(?:^|[^\w.+,\-])([1-9]\d{0,3})\s*(?:boxes|box|cartons?|kahon)\b/i)||((prior.pending==='quantity'||product)?bareQuantity:null);
  if(quantity)next.quantity=Number(quantity[1]);
  const namedProduct=catalogue.findProduct(named);
  const expressedPreference=namedProduct&&(/\b(?:like|love|prefer|gusto|type|enjoy|hanap)\b/i.test(q)||prior.pending==='flavor');
@@ -119,6 +120,9 @@ function respond(message,preferred,previous={},selected){
  if(prior.pending==='order'&&/^(?:yes|sure|okay|ok|opo|oo|sige)(?: please| po)?[!.?\s]*$/i.test(q))topics=['order'];
  if(prior.pending==='order'&&/^(?:no|not now|no thanks|hindi|wag muna)[!.?\s]*$/i.test(q))topics=['thanks'];
  if(quantity&&['price','order','trade'].includes(prior.topic)&&local.every(x=>['unknown','pack','brand'].includes(x)))topics=[prior.topic];
+ // A quantity after choosing a product answers the enquiry invitation; it is
+ // not an unrelated question. Count alone does not establish a pack format.
+ if(bareQuantity&&quantity&&product&&(['recommend','catalog','milk'].includes(prior.topic)||prior.pending==='order')&&local.every(x=>['unknown','pack','brand'].includes(x)))topics=['order'];
  // Factual and social requests always retain their local interpretation.
  if(social||local.some(x=>['allergens','safety','nutrition','ingredients','payment'].includes(x)))topics=local;
  if(topics[0]==='unknown'&&named)topics=[prior.topic==='recommend'?'recommend':'catalog'];
@@ -128,7 +132,7 @@ function respond(message,preferred,previous={},selected){
  if(topics.length>1&&topics.some(x=>!['catalog','brand','milk'].includes(x)))topics=topics.filter(x=>!['catalog','brand','milk'].includes(x));
  const result=answer(topics,lang),topic=result.topics[0];let reply=result.reply;
  if(topic==='greeting'&&(prior.product||prior.goal))reply=fil?'Hi ulit! '+(prior.product?'Pinag-uusapan natin ang '+prior.product+'. ':'')+'Gusto mo bang ituloy ang pagpili o maghanda ng enquiry?':'Hi again! '+(prior.product?'We were discussing '+prior.product+'. ':'')+'Would you like to keep exploring or prepare an enquiry?';
- if(topic==='price')reply=fil?(product?'Para sa '+product+', wala pa akong kumpirmadong presyo. ':'Wala pa akong kumpirmadong price list. ')+'Ilang box ang kailangan mo? Makakahingi ka ng quotation sa team.':(product?'I don’t have a confirmed price for '+product+' yet. ':'I don’t have the current price list yet. ')+'How many boxes are you looking for? Our team can confirm a quotation.';
+ if(topic==='price')reply=fil?(product?'Para sa '+product+', wala pa akong kumpirmadong presyo. ':'Wala pa akong kumpirmadong price list. ')+'Anong quantity ang balak mong kunin? Makukumpirma ng team ang available pack format at quotation.':(product?'I don’t have a confirmed price for '+product+' yet. ':'I don’t have the current price list yet. ')+'What quantity are you considering? Our team can confirm the available pack format and a quotation.';
  if(topic==='recommend'){
   if(named)reply=fil?'Dahil binanggit mo ang '+named+', puwede nating tingnan ang variant na iyon. Gusto mo bang maghanda ng enquiry para dito?':'Since you mentioned '+named+', you could explore that named variant. Would you like help preparing an enquiry about it?';
   else reply=fil?(rejected?'Maaari tayong tumingin sa ibang variant. ':'')+'Anong pangalan ang interesado ka — vanilla, salted caramel, cacao, macchiato, classic ube, deep ube o Ube Milk?':(rejected?'We can explore another variant. ':'')+'Which named variant interests you — vanilla, salted caramel, cacao, macchiato, classic ube, deep ube or Ube Milk?';
@@ -136,9 +140,9 @@ function respond(message,preferred,previous={},selected){
  }
  if(topic==='price'&&!next.quantity)next.pending='quantity';
  if(topic==='trade'&&next.goal==='business')next.pending='business';
- if(topic==='order'&&product)reply=fil?'Para sa '+product+(next.quantity?' ('+next.quantity+' boxes)':'')+', puwede mong ipadala ang enquiry sa team. Sila ang magkukumpirma ng presyo, stock at delivery bago ka umorder. Hindi pa ito isang order.':'For '+product+(next.quantity?' ('+next.quantity+' boxes)':'')+', send an enquiry to our team. They’ll confirm the price, stock and delivery arrangements before you order. No order has been placed.';
- if(topic==='price'&&next.quantity)reply=fil?'Noted, '+next.quantity+' box'+(product?' ng '+product:'')+'. Wala pa akong confirmed na presyo. Maaari mong ipadala ang quantity na ito sa team para sa quotation.':'Got it — '+next.quantity+' boxes'+(product?' of '+product:'')+'. I don’t have confirmed pricing yet, but you can send those details to our team for a quotation.';
- if(topic==='trade'&&next.goal==='business')reply=fil?'Matutulungan kitang maghanda ng business enquiry. '+(next.quantity?'Noted ang '+next.quantity+' boxes. ':'')+'Aling variants'+(next.quantity?'':' at tantiyang quantity')+' ang gusto mong itanong sa team? Kailangan pa nilang kumpirmahin ang presyo at supply terms.':'I can help you prepare a business enquiry. '+(next.quantity?'I’ve noted the '+next.quantity+' boxes. ':'')+'Which variants'+(next.quantity?'':' and approximate quantity')+' would you like to ask the team about? They still need to confirm pricing and supply terms.';
+ if(topic==='order'&&product)reply=fil?(next.quantity?'Noted ang hiling mong quantity na '+next.quantity+' para sa '+product+'. Puwede':'Para sa '+product+', puwede')+' mong ihanda ang enquiry para sa team. Sila ang magkukumpirma ng available pack format, presyo, stock at delivery bago ka umorder. Hindi pa ito isang order.':(next.quantity?'I’ve noted your requested quantity of '+next.quantity+' for '+product+'. You can':'For '+product+', you can')+' prepare an enquiry for our team. They’ll confirm the available pack format, price, stock and delivery arrangements before you order. No order has been placed.';
+ if(topic==='price'&&next.quantity)reply=fil?'Noted ang hiling mong quantity na '+next.quantity+(product?' para sa '+product:'')+'. Wala pa akong confirmed na presyo. Maaari mong ihanda ang enquiry para makumpirma ng team ang available pack format at quotation.':'I’ve noted your requested quantity of '+next.quantity+(product?' for '+product:'')+'. I don’t have confirmed pricing yet. You can prepare an enquiry so the team can confirm the available pack format and a quotation.';
+ if(topic==='trade'&&next.goal==='business')reply=fil?'Matutulungan kitang maghanda ng business enquiry. '+(next.quantity?'Noted ang hiling mong quantity na '+next.quantity+'. ':'')+'Aling variants'+(next.quantity?'':' at tantiyang quantity')+' ang gusto mong itanong sa team? Kailangan pa nilang kumpirmahin ang pack format, presyo at supply terms.':'I can help you prepare a business enquiry. '+(next.quantity?'I’ve noted your requested quantity of '+next.quantity+'. ':'')+'Which variants'+(next.quantity?'':' and approximate quantity')+' would you like to ask the team about? They still need to confirm the pack format, pricing and supply terms.';
  if(topic==='unknown')reply=fil?'Gusto kong makatulong. Maaari mo bang sabihin kung anong variant o detalye ang tinutukoy mo?':'I’d like to help. Could you tell me a little more about what you’re looking for?';
  if(topic==='catalog'&&named&&!/\b(variants|flavou?rs|list|collection|menu|walo)\b/i.test(q))reply=fil?named+' ay bahagi ng walong variants ng Euroblend. Ano ang gusto mong malaman tungkol dito — presyo, product information, o paano mag-enquire?':named+' is part of Euroblend’s eight-variant collection. What would you like to know about it — price, product information, or how to enquire?';
  if(result.topics.length>1&&reply!==result.reply)reply+='\n\n'+entries[result.topics[1]][lang];

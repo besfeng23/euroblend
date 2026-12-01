@@ -13,3 +13,5 @@
 @media(max-width:359px){.header__cta{padding-inline:10px;gap:4px}.header__inner{gap:8px}.brand strong{font-size:12px}.brand img{width:33px;height:33px}.footer__top{grid-template-columns:1fr}.footer__brand{grid-column:auto}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media print{.header,.eb-concierge,.flagship-hero,.brand-film,.story,.footer,.enquiry-composer__actions{display:none!important}body{background:white;color:black}.container{width:100%}a{text-decoration:underline}section{break-inside:avoid}}
+
+.icon{display:inline-block;width:1em;height:1em;flex:none;vertical-align:-.12em;overflow:visible}

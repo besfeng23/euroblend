@@ -12,9 +12,9 @@ root.innerHTML = `<button class="eb-launch" type="button" aria-expanded="false" 
   <div class="eb-language" role="group" aria-label="Answer language"><button type="button" data-lang="en" aria-pressed="true" lang="en">English</button><button type="button" data-lang="fil" aria-pressed="false" lang="fil">Filipino / Taglish</button><button class="eb-reset" type="button">Clear chat</button></div>
   <div class="eb-stream" role="log" aria-live="polite" aria-label="Conversation" aria-relevant="additions"></div>
   <div class="eb-suggestions" aria-label="Suggested questions"></div>
-  <div class="eb-guidance"><p>Please keep personal and payment details out of chat.</p><a class="eb-human" href="/#enquiries">Prepare an enquiry for our team <span aria-hidden="true">↗</span></a></div>
+  <div class="eb-guidance"><p>Please keep personal and payment details out of chat.</p><a class="eb-human" href="/#enquiries">Prepare an enquiry for our team <span aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg></span></a></div>
  </div>
- <form class="eb-form"><label class="eb-sr" for="eb-question">Ask Euroblend a question</label><input id="eb-question" autocomplete="off" maxlength="600" placeholder="Ask about flavors, prices, orders…" required><button type="submit" aria-label="Send question">↑</button></form>
+ <form class="eb-form"><label class="eb-sr" for="eb-question">Ask Euroblend a question</label><input id="eb-question" autocomplete="off" maxlength="600" placeholder="Ask about flavors, prices, orders…" required><button type="submit" aria-label="Send question"><svg class="icon" aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button></form>
  <div class="eb-footer"><span>Automated product guidance</span><a class="eb-privacy" href="/privacy">Privacy</a></div>
 </section>`;
 document.body.append(root);
@@ -54,7 +54,11 @@ function message(role, text, actions = []) {
   for (const action of [...new Set(actions)].slice(0, 3)) {
    if (!Object.hasOwn(destinations, action)) continue;
    const link = document.createElement('a'); link.href = action === 'contact' ? contactURL() : destinations[action]; link.lang = lang;
-   link.textContent = texts[lang].links[action] + ' ↗';
+   link.textContent = texts[lang].links[action] + ' ';
+   const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+   for (const [name, value] of Object.entries({class: 'icon', 'aria-hidden': 'true', focusable: 'false', width: '16', height: '16', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round'})) icon.setAttribute(name, value);
+   const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+   path.setAttribute('d', 'M7 17 17 7M7 7h10v10'); icon.append(path); link.append(icon);
    link.addEventListener('click', action === 'contact' ? handoff : () => setOpen(false, false));
    links.append(link);
   }

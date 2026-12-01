@@ -85,11 +85,43 @@ test('personal discovery, named preference, handoff and quantity form a coherent
  assert.equal(result.topics[0],'order');assert.match(result.reply,/For Vanilla Latte/);assert.match(result.reply,/No order has been placed/);
  result=await resolve('How much?','en',{},never,result.context);
  result=await resolve('2 boxes','en',{},never,result.context);
- assert.equal(result.context.quantity,2);assert.match(result.reply,/2 boxes of Vanilla Latte/);
+ assert.equal(result.context.quantity,2);assert.match(result.reply,/requested quantity of 2 for Vanilla Latte/);
  assert.ok(result.context.recentTopics.length<=4);
  const business=await resolve('For my cafe','en',{},never);
  assert.equal(business.context.goal,'business');assert.match(business.reply,/business enquiry/);
  assert.doesNotMatch(business.reply,/What kind of business/);
+});
+
+test('a quantity after choosing a flavor acknowledges the product and prepares an enquiry in both languages',async()=>{
+ for(const [language,choice,quantity] of [
+  ['en','I like vanilla','2 boxes'],
+  ['fil','Gusto ko ng vanilla','2 boxes'],
+  ['fil','Gusto ko ng vanilla','2 kahon po'],
+  ['en','Vanilla Latte','2'],
+  ['fil','Vanilla Latte','2 packs']
+ ]){
+  const selected=await resolve(choice,language,{},never);
+  const result=await resolve(quantity,language,{},never,selected.context);
+  assert.equal(result.language,language);assert.equal(result.topics[0],'order');
+  assert.equal(result.context.product,'Vanilla Latte');assert.equal(result.context.quantity,2);
+  assert.deepEqual(result.actions,['contact']);
+  assert.match(result.reply,/quantity (?:of|na) 2 (?:for|para sa) Vanilla Latte/);
+  assert.match(result.reply,/enquiry/);assert.match(result.reply,/confirm the available pack format|magkukumpirma ng available pack format/);
+  assert.match(result.reply,/No order has been placed|Hindi pa ito isang order/);
+  assert.doesNotMatch(result.reply,/little more|anong variant|\b2 (?:boxes|packs|kahon|sachets)\b/i);
+  const price=await resolve(language==='fil'?'Magkano?':'How much?',language,{},never,result.context);
+  assert.equal(price.topics[0],'price');assert.equal(price.context.quantity,2);assert.match(price.reply,/Vanilla Latte/);
+  assert.doesNotMatch(price.reply,/\b2 (?:boxes|packs|kahon|sachets)\b/i);
+ }
+});
+
+test('invalid quantity follow-ups do not become positive order quantities',async()=>{
+ const selected=await resolve('I like vanilla','en',{},never);
+ for(const quantity of ['0 boxes','-2 boxes','2.5 boxes','10000 boxes']){
+  const result=await resolve(quantity,'en',{},never,selected.context);
+  assert.equal(result.context.quantity,undefined,quantity);
+  assert.notEqual(result.topics[0],'order',quantity);
+ }
 });
 
 test('named preferences receive a useful suggestion without unsupported taste or ingredient claims',()=>{
