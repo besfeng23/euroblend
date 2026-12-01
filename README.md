@@ -43,7 +43,7 @@ Vercel Web Analytics was enabled on the existing Hobby plan for production page 
 
 ## Concierge
 
-`concierge-knowledge.js` uses the shared catalogue and returns bilingual approved templates. It preserves validated product, topic, purchase goal, preference, quantity, pending question and bounded recent topics in the current page. Clear chat resets the state.
+`concierge-knowledge.js` uses the shared catalogue and returns bilingual approved templates. It preserves validated product, topic, purchase goal, preference, quantity, pending question and bounded recent topics in the current page. Clear chat resets the state. The local guide explicitly tracks which question it last asked, interprets natural personal/business replies, offers bounded catalogue-only choice lists, resolves ordinal selections against those lists, and explains its previous question when a customer is confused. The browser renders contextual next-step buttons. These flows work even without Gemini or Redis; they are a deterministic conversational layer, not proof of an activated general-purpose model. Product switches discard stale quantities. Conversation tests include the reported “Enjoy myself” / “What do you mean” sequence.
 
 The API accepts bounded JSON input and checks method, content type, body size and same-origin browser requests. Missing configuration, unsafe provider output, unavailable quota service, exhausted limits or provider failure returns the local guide.
 

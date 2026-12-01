@@ -76,7 +76,7 @@ function setOpen(open, restoreFocus = true) {
 }
 function renderSuggestions() {
  suggestions.replaceChildren(); suggestions.lang = lang;
- for (const question of texts[lang].questions) {
+ for (const question of kb.suggestionsFor(context, lang)) {
   const button = document.createElement('button'); button.type = 'button'; button.textContent = question;
   button.addEventListener('click', () => ask(question)); suggestions.append(button);
  }
@@ -85,7 +85,8 @@ function reset() {
  version++; activeRequest?.abort(); activeRequest = null; context = {}; lastAsked = 0; busy = false; send.disabled = false;
  stream.replaceChildren(); stream.removeAttribute('aria-busy'); mode.textContent = texts[lang].guide; mode.lang = lang;
  input.value = ''; input.placeholder = texts[lang].placeholder; input.lang = lang;
- message('assistant', texts[lang].welcome); renderSuggestions(); $('.eb-human').href = '/#enquiries'; body.scrollTop = 0;
+ const greeting = kb.respond('Hi', lang); context = kb.contextOf(greeting.context);
+ message('assistant', greeting.reply, greeting.actions); renderSuggestions(); $('.eb-human').href = '/#enquiries'; body.scrollTop = 0;
 }
 async function ask(raw) {
  const question = String(raw || '').trim().slice(0, 600);
@@ -105,7 +106,7 @@ async function ask(raw) {
  finally { clearTimeout(timeout); }
  if (turn !== version) return;
  activeRequest = null; context = kb.contextOf(result.context); pending.remove(); stream.removeAttribute('aria-busy');
- message('assistant', result.reply, result.actions);
+ message('assistant', result.reply, result.actions); renderSuggestions(); body.scrollTop = body.scrollHeight;
  mode.textContent = offline ? texts[lang].local : result.mode === 'ai' ? texts[lang].ai : texts[lang].guide;
  $('.eb-human').href = contactURL(); busy = false; send.disabled = false;
  if (!panel.hidden) input.focus({preventScroll: true});
