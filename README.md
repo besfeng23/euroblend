@@ -3,63 +3,73 @@
 Production: https://euroblend.vercel.app/  
 Source: https://github.com/besfeng23/euroblend
 
-## Current release direction (November 24, 2026)
+## Current release direction (1 December 2026)
 
-Euro Blend is a premium Philippine-market beverage presentation. It is a static Vercel website with the home collection and a hospitality/trade information page. Buyers can copy an enquiry and open the official Euro Blend Facebook page. This site does not accept payment, transmit orders, or store customer enquiries.
+Euro Blend is a Philippine-market beverage presentation. The static Vercel site includes the collection, eight product pages, trade information, a printable trade sheet, a privacy notice and an enquiry composer. Customers choose flavors, review a message and copy or share it with the official contact. The website does not transmit orders, take payment or persist customer leads.
 
 ### Canonical eight product names
 
 1. Ube Macchiato
-2. Ube Criollo
-3. Ube Criollo Salted Caramel
-4. Ube Salted Caramel
-5. Ube Vanilla
-6. Ube Classic
-7. Ube Latte
+2. Ube Criollo Cacao
+3. Ube Criollo with Salted Caramel
+4. Salted Caramel Latte
+5. Vanilla Latte
+6. Classic Ube Latte
+7. Deep Ube Latte
 8. Ube Milk
 
-Groups: Café & Criollo (1–3), Flavored Ube (4–5), Signature Collection (6–7), and Ube Milk (8).
+The owner-approved 29 November list supersedes older abbreviated names. `catalogue.js` is the shared source for product keys, names, slugs, groups, safe descriptions and verified image paths. Legacy names are accepted only as input aliases. Light Lavender identifies Ube Milk, never a ninth product. Product names alone do not prove ingredients, taste, caffeine, nutrition or provenance.
 
-**Criollo is the correct spelling** of the cacao variety term. Never introduce its transposed misspelling. Naming does not establish that any ingredient actually comes from a verified Criollo cultivar; supplier evidence is required before making provenance claims.
+### Locked branding and public claims
 
-### Locked branding
+- Use **EURO BLEND**. Do not reintroduce the retired numeric prefix, invented packaging, unsupported prepared-drink colors, a new logo or a replacement contact email.
+- Preserve Joevy’s approved packaging colors and artwork. The four existing packaging reference families remain available; the four missing photographic sets use name cards. Do not confuse a design proof with an approved real-product photograph or editable production master.
+- The working website address is `euroblend.vercel.app`. The custom `.com` domain redirected to an unrelated sale listing during the 1 December audit; it is not an owned/connected contact destination. Domain acquisition and packaging-master corrections require their own verified inputs.
+- Official owner-supplied Facebook contact: https://www.facebook.com/share/1deLJW2QHp/ . Phone: +63 917 100 8669. Opening Facebook does not transmit a message.
+- Prices, ingredients, allergens, nutrition, caffeine, preparation, availability, certification, weights, pack quantities, shipping and commercial terms remain unpublished until authoritative product evidence is supplied.
+- Product structured data includes only known names, brand, URLs and reference images. It does not invent offers, availability, ratings or certification.
 
-- Only **EURO BLEND** is permitted in public-facing identity and product imagery.
-- The retired four-digit numeric prefix is blacklisted. Do not put it in UI, email addresses, filenames, advertising, alt text, social cards, or future packaging. The repository includes an automated brand-guard check to catch text regressions.
-- The old Gmail inbox contained that prefix and is not a permitted published contact. **Do not invent a replacement email.** The official owner-supplied Facebook page is the temporary contact path, including hospitality enquiries.
-- Owner clarification (November 27, 2026): Light Lavender identifies Ube Milk, not a separate product. The final count is eight. This supersedes the November 24 lineup. Use approved artwork and colors unchanged.
+### Source media
 
-### Product photography
+The supplied `videos/euroblend-clean.mp4` master remains unchanged. The website uses a 527,699-byte silent hero loop and a 1,557,961-byte silent web film. Legacy pack and domain shots were excluded from the web derivatives, with a factual current-URL endcard. The edit is approximately 9.5 seconds and is not presented as the original full audiovisual commercial. See [media provenance](videos/MEDIA-NOTES.md) for cuts, hashes and reproduction steps.
 
-Existing optimized carton/sachet imagery is reused for Ube Latte (the existing Deep Ube editorial image set), Ube Macchiato, Ube Criollo, and Ube Criollo Salted Caramel. The other four products use typography only pending matching approved imagery. Source images, design derivatives, and physical retail packaging must not be conflated. Prefer natural linen, warm ivory, subdued plum/cacao, legible complete packages, and calm compositions. Do not crop or obstruct package labels.
+Small screens, reduced-motion preferences and data-saving connections start from the poster. Background motion has a separate control and pauses when out of view or the page is hidden. The full web edit loads on demand.
 
-### Release and claims policy
+## Enquiries and privacy
 
-- No invented ingredient composition, cacao genetics, caffeine levels, food-safety credentials, prices, stock, shipping terms, pack quantity, or weights.
-- Verify whether the actual printed item is 3-in-1 and whether its weight refers to one sachet or the full package before publication/printing.
-- All changes through a reviewed GitHub PR with a preview; do not merge without Mark’s approval. Check responsive layouts, keyboard use, the flavor selector, both visual modes, the contact path, and Vercel deployment status. Avoid unapproved spending, databases, or checkout.
-- Run `node --check script.js` and `node scripts/brand-check.mjs` before merging. On GitHub, the brand guard runs on PRs and main.
+Selected product keys (up to three), personal/business goal and a bounded quantity may persist in the current tab’s session storage. Edited message text, names and contact details are not persisted. Copying and native sharing are explicit user actions with reviewable text and failure/cancellation feedback. No success state claims a lead was received. Deep links accept approved product keys or slugs; individual product pages have canonical URLs.
 
-### Known limitations
+Vercel Web Analytics was enabled on the existing Hobby plan for production page views. The integration drops query strings, fragments and unknown page paths, respects Do Not Track / Global Privacy Control, and does not load in previews. Custom-event hooks accept only fixed event names and approved flavor/goal identifiers, but **paid custom-event collection remains disabled**. No plan upgrade, advertising tracker or new database is part of this release. Analytics activation must be verified after deployment before claiming measured traffic.
 
-The site lacks a CRM-backed enquiry form, direct messaging deep link, and independently verified real-product inventory. Social-sharing and final retail packaging must be approved separately. See [DESIGN_AUDIT.md](./DESIGN_AUDIT.md) for the latest release observations.
+## Concierge
 
-## Avoid misleading product colors (owner/product-team directive, November 23)
+`concierge-knowledge.js` uses the shared catalogue and returns bilingual approved templates. It preserves validated product, topic, purchase goal, preference, quantity, pending question and bounded recent topics in the current page. Clear chat resets the state.
 
-The product team raised a customer-expectation issue: a generated Ube Salted Caramel drink photo shows a hue that buyers could expect from the actual item. Do not show that image or imply a prepared-beverage color that has not been verified. Ube Milk (Light Lavender), Ube Classic, Ube Vanilla and Ube Salted Caramel use restrained brand typography, not invented carton colors, drink hues or cup photography. The four other flavors retain existing owner-supplied packaging references. Restore a product photo only after the product team approves an accurate real-world photograph.
+The API accepts bounded JSON input and checks method, content type, body size and same-origin browser requests. Missing configuration, unsafe provider output, unavailable quota service, exhausted limits or provider failure returns the local guide.
 
-## Euroblend Concierge
+AI assistance is **intent routing only**. Gemini receives fixed semantic category IDs, approved product identifiers and validated conversational choices, never the raw question, free text, names, addresses, phone numbers or email addresses. Its output must be exactly the allowed `{topics, productKey}` structure. Any generated reply/prose or unapproved field rejects the response. Every displayed answer is composed from local templates. A mock test is not production model-activation proof.
 
-The homepage and trade page include a bilingual question-and-answer concierge. The current approved product list is defined in `concierge-knowledge.js`; only grounded answer templates and approved contact links are returned. In guide mode, questions are matched to FAQ topics locally or by the Vercel API. In AI-assisted mode, Gemini receives the current question, approved product knowledge and bounded conversational context. It can compose short discovery/clarification dialogue, while product specifications, prices, commercial terms and other factual answers use approved answer templates. Generated prose passes a limited risk filter; this is not a guarantee against hallucination. The assistant must not claim consciousness or human identity. Missing configuration, budget exhaustion, provider failure and invalid output fall back to the verified guide. The UI explicitly labels the current mode.
+### Optional AI activation and quota requirements
 
-### Activation and operating limits
+- AI remains off unless `CONCIERGE_AI_ENABLED=true`, the approved `GEMINI_MODEL`, Vault-injected `GEMINI_API_KEY` and an authorized working quota store are configured server-side. Never commit or expose credentials.
+- The existing limiter supports approved Upstash REST endpoints through `CONCIERGE_REDIS_URL` and `CONCIERGE_REDIS_TOKEN`. This release does not create a store or purchase a plan.
+- `CONCIERGE_DAILY_LIMIT` must be an integer from 1 to 500. Optional `CONCIERGE_CLIENT_DAILY_LIMIT` is 1–100 (default min(global,20)); `CONCIERGE_CLIENT_MINUTE_LIMIT` is 1–10 (default min(clientDaily,4)). Caps cannot exceed the global allowance.
+- One atomic Lua reservation checks all three caps before incrementing any counter. A blocked client cannot consume the shared allowance.
+- Client identity uses the trusted Vercel network header and a daily rotating keyed digest. IPv6 is normalized to its /64 network. Raw addresses are not written into counters. Daily counters expire within 48 hours and minute counters within 120 seconds. Configure provider-side billing/quota controls before activation.
+- The app does not persist chat transcripts. Hosting/security logs are governed by the hosting provider. The public privacy notice describes the application behavior without promising that hosting logs do not exist.
 
-- Production AI is off unless `CONCIERGE_AI_ENABLED=true` is explicitly set.
-- Inject `GEMINI_API_KEY` through the approved Vault-backed server-side secret workflow; never expose it to browser code or commit it.
-- Set `GEMINI_MODEL` to the approved and tested Gemini model identifier.
-- Provision an authorized Upstash Redis quota store, or adapt the limiter to an existing approved durable quota service. Set `CONCIERGE_REDIS_URL`, `CONCIERGE_REDIS_TOKEN` and `CONCIERGE_DAILY_LIMIT` (integer 1–500). AI requests fail closed without a valid atomic daily budget. Set the provider's own quota/billing limit as well.
-- The public API accepts only bounded JSON questions, limits output tokens and times out upstream requests. The daily cap is global, not a per-user abuse-control guarantee. Configure additional edge rate limiting before unrestricted AI activation.
-- No chat history or customer leads are persisted by the application. The browser keeps only the current chat's validated product, topic, purchase goal, preference, quantity, pending question and last four topic IDs; clearing the chat resets this context. No names, addresses or payment data are included in structured context. Questions may be sent to Gemini only when AI is enabled; do not enter private information or payment details. The app does not collect payment or submit orders. Confirm provider privacy terms and an appropriate public privacy notice before activation.
-- Maintain verified product facts in the knowledge file via reviewed pull requests. A separately authorized Supabase project, staff authentication, role-based administration, knowledge publishing workflow, analytics and retention rules are needed before adding an admin workspace or conversation persistence.
-- Prices, allergen and nutritional facts, preparation, availability, shipping, payment, FDA registration, commercial terms and product specifications remain unconfirmed. Keep them unpublished until the owner provides authoritative details.
-- Run `node --test scripts/concierge.test.cjs` and the existing brand guard; verify the deployed API in guide mode and actual Gemini calls only after approved credential and quota configuration. Confirm keyboard navigation, mobile rendering and both pages in a browser before claiming full QA.
+## Build, verification and delivery
+
+Node.js **24.x** is pinned in `package.json`, CI and the Vercel project. There are no application npm dependencies.
+
+```sh
+npm ci --ignore-scripts
+npm run build
+npm run check
+```
+
+The build regenerates product pages, the privacy notice, printable trade sheet, branded 404, sitemap and exact CSP hashes from reviewed templates/catalogue. Commit generated outputs. CI fails on generated-file drift, product-name drift, broken local assets/links/fragments, private analytics payloads, unsafe API behavior and media budgets. GitHub Actions are pinned to immutable SHAs. The old unauthenticated gateway probe was removed because an HTTP error response did not establish authenticated AI readiness.
+
+All changes go through a reviewed GitHub PR with a preview; do not merge without Mark’s approval. The 1 December remediation was requested by Mark after the full audit. Validate the exact candidate in a browser, including narrow/high-zoom layouts, keyboard focus, all product states, both pack modes, enquiry selection/quantity/reload, copy/share cancellation, chat context and API fallback. Obtain substantive different-vendor review, verify the actual deployed source and retain a rollback target. Do not claim unperformed mobile hardware, production Redis, AI-provider or end-to-end lead-receipt tests.
+
+See [remediation envelope](docs/audit-remediation-2026-12-01.md) for scope and remaining evidence dependencies. Preserve existing unrelated PRs and source history. No unapproved spending, new database, checkout, domain purchase or message sending is part of this change.
