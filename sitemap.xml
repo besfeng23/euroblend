@@ -1,2 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://euroblend.vercel.app/</loc></url><url><loc>https://euroblend.vercel.app/trade</loc></url></urlset>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://euroblend.vercel.app/</loc></url>
+  <url><loc>https://euroblend.vercel.app/trade</loc></url>
+  <url><loc>https://euroblend.vercel.app/privacy</loc></url>
+  <url><loc>https://euroblend.vercel.app/trade-sheet</loc></url>
+  <url><loc>https://euroblend.vercel.app/products/ube-macchiato</loc></url>
+  <url><loc>https://euroblend.vercel.app/products/ube-criollo-cacao</loc></url>
+  <url><loc>https://euroblend.vercel.app/products/ube-criollo-with-salted-caramel</loc></url>
+  <url><loc>https://euroblend.vercel.app/products/salted-caramel-latte</loc></url>
+  <url><loc>https://euroblend.vercel.app/products/vanilla-latte</loc></url>
+  <url><loc>https://euroblend.vercel.app/products/classic-ube-latte</loc></url>
+  <url><loc>https://euroblend.vercel.app/products/deep-ube-latte</loc></url>
+  <url><loc>https://euroblend.vercel.app/products/ube-milk</loc></url>
+</urlset>

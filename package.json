@@ -1,0 +1,11 @@
+{
+  "name": "euroblend",
+  "version": "1.0.0",
+  "private": true,
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "build": "node scripts/build-pages.cjs",
+    "test": "node scripts/brand-check.mjs && node --test scripts/*.test.cjs",
+    "check": "node --check script.js && node --check concierge.js && node --check catalogue.js && node --check analytics.js && node --check api/concierge.js && npm test"
+  }
+}

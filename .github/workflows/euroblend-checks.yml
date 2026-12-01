@@ -1,4 +1,4 @@
-name: Euro Blend brand and static checks
+name: Euro Blend release checks
 on:
   pull_request:
     branches: [main]
@@ -6,21 +6,32 @@ on:
     branches: [main]
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    name: Catalogue, security and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: '22'
-      - name: Check JavaScript syntax
-        run: node --check script.js
-      - name: Check brand policy and product lineup
-        run: node scripts/brand-check.mjs
-      - name: Check concierge scripts and API
+          node-version: '24'
+          cache: npm
+      - name: Install Lua runtime for atomic quota tests
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq liblua5.4-0
+      - name: Install locked dependencies without install scripts
+        run: npm ci --ignore-scripts
+      - name: Build product pages and security policy
+        run: npm run build
+      - name: Verify generated files are committed
         run: |
-          node --check concierge.js
-          node --check concierge-knowledge.js
-          node --check api/concierge.js
-          node --test scripts/concierge.test.cjs
+          git diff --exit-code
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Verify syntax, approved facts and adversarial API cases
+        env:
+          CI_REQUIRE_LUA: 1
+        run: npm run check
+      - name: Verify lightweight media budgets
+        run: |
+          test "$(stat -c%s videos/euroblend-hero.mp4)" -lt 1000000
+          test "$(stat -c%s videos/euroblend-web.mp4)" -lt 2000000
