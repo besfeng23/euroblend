@@ -42,7 +42,7 @@ const rules=[
  ['payment',/\b(pay\w*|gcash|maya|cod|bank transfer|cash on delivery|bayad)\b/i],
  ['prepare',/\b(prepar\w*|recipe|mix\w*|how to make|hot|iced|ice|water|timpla\w*|tubig|mainit|malamig)\b/i],
  ['pack',/\b(packag\w*|sachet\w*|grams?|weight|box|carton|ilang piraso)\b/i],
- ['order',/\b(order\w*|buy|purchase|stock|available|availability|bili\w*|saan mabibili|where to buy|meron ba)\b/i],
+ ['order',/\b(order\w*|buy|purchase|stock|available|availability|enquir\w*|inquir\w*|bili\w*|saan mabibili|where to buy|meron ba)\b/i],
  ['taste',/\b(sweet\w*|cream\w*|strong\w*|intensity|taste|tamis|matamis|mapait|lasa)\b/i],
  ['milk',/\b(light lavender|ube milk)\b/i],
  ['recommend',/\b(recommend\w*|suggest\w*|best|try|choose|favorite|masarap|alin|ano mas)\b/i],
@@ -84,7 +84,7 @@ function goalIn(q,prior={}){
  const s=normalise(q);
  if(/\b(?:not for (?:my )?business|not for resale|not for selling|hindi pang negosyo)\b/.test(s))return 'personal';
  if(/\b(?:not for myself|not for personal use|hindi para sa sarili)\b/.test(s))return 'business';
- const personal=/\b(?:for (?:myself|me|my family|personal use|my own enjoyment)|(?:enjoy|treat|pamper) myself|(?:just|only) (?:me|myself)|my own use|personal use|for personal enjoyment|sarili ko|para sa akin|pang sarili|pang personal|pang bahay|personal consumption)\b/.test(s)||s==='personal'||s==='myself'||s==='personal enjoyment';
+ const personal=/\b(?:for (?:myself|me|my family|personal use|my own enjoyment)|(?:enjoy|treat|pamper) myself|(?:just|only) (?:me|myself)|my own use|personal use|for personal enjoyment|for (?:my )?home|at home for myself|for my family|sarili ko|para sa akin|pang sarili|pang personal|pang bahay|personal consumption)\b/.test(s)||s==='personal'||s==='myself'||s==='personal enjoyment';
  const business=/\b(?:for (?:my )?(?:business|cafe|shop|hotel|restaurant|store|customers|resale)|my (?:cafe|shop|hotel|restaurant|business)|resell\w*|distribut\w*|wholesale|negosyo|pang negosyo|pang benta|para sa business|for selling|for retail)\b/.test(s)||s==='business'||s==='commercial use';
  if(personal&&business)return null;
  if(personal)return 'personal';
@@ -100,6 +100,7 @@ function familyOptions(q){
  if(/^(?:(?:i (?:like|prefer|want|love)|gusto ko(?: ng| ang)?) )?(?:coffee(?: inspired(?: drinks| names)?)?|cafe(?: collection)?|coffee style|kape)(?: please| po)?$/.test(s))return catalogue.products.filter(p=>p.family==='cafe').map(p=>p.key);
  if(/^(?:(?:i (?:like|prefer|want|love)|gusto ko(?: ng| ang)?) )?(?:caramel|caramel options|caramel variants)(?: please| po)?$/.test(s))return ['criollo-salted-caramel','salted-caramel'];
  if(/^(?:(?:i (?:like|prefer|want|love)|gusto ko(?: ng| ang)?) )?(?:ube|ube collection|signature ube|ube options|ube variants)(?: please| po)?$/.test(s))return ['classic','latte','milk'];
+ if(/^(?:(?:i (?:like|prefer|want|love)|gusto ko(?: ng| ang)?) )?(?:chocolate|chocolate flavored|tsokolate)(?: please| po)?$/.test(s))return ['criollo-cacao'];
  return [];
 }
 function orderedChoice(q,prior){
@@ -111,7 +112,7 @@ function orderedChoice(q,prior){
 }
 function choiceReply(keys,fil){
  const names=keys.map(key=>catalogue.byKey[key].name);
- return (fil?'Narito ang mga variant na puwede mong tingnan: ':'Here are '+(names.length===2?'two':'three')+' names from our collection to explore: ')+names.join('; ')+'. '+(fil?'Alin ang interesado ka? Ang eksaktong lasa at ingredients ay kailangan pang kumpirmahin.':'Which one catches your interest? The exact flavor profile and ingredients still need confirmation.');
+ return (fil?'Narito ang mga variant na puwede mong tingnan: ':'Here '+(names.length===1?'is one name':names.length===2?'are two names':'are three names')+' from our collection to explore: ')+names.join('; ')+'. '+(fil?'Alin ang interesado ka? Ang eksaktong lasa at ingredients ay kailangan pang kumpirmahin.':'Which one catches your interest? The exact flavor profile and ingredients still need confirmation.');
 }
 function recoveryReply(prior,fil){
  const p=prior.product;
@@ -199,7 +200,7 @@ function respond(message,preferred,previous={},selected){
  if(topic==='price')reply=fil?(product?'Para sa '+product+', wala pa akong kumpirmadong presyo. ':'Wala pa akong kumpirmadong price list. ')+'Anong quantity ang balak mong kunin? Makukumpirma ng team ang available pack format at quotation.':(product?'I don’t have a confirmed price for '+product+' yet. ':'I don’t have the current price list yet. ')+'What quantity are you considering? Our team can confirm the available pack format and a quotation.';
  if(topic==='recommend'){
   if(named)reply=fil?'Dahil binanggit mo ang '+named+', puwede nating tingnan ang variant na iyon. Gusto mo bang maghanda ng enquiry para dito?':'Since you mentioned '+named+', you could explore that named variant. Would you like help preparing an enquiry about it?';
-  else reply=fil?(rejected?'Maaari tayong tumingin sa ibang variant. ':next.goal==='personal'?'Sige, para sa sarili mo! ':'')+'Aling mga pangalan ang gusto mong tingnan: coffee-inspired, vanilla, caramel, o ube? Kung hindi ka pa sigurado, puwede kitang bigyan ng ilang options.':(rejected?'We can explore another variant. ':next.goal==='personal'?'Great, something for yourself! ':'')+'Which names appeal to you: coffee-inspired drinks, vanilla, caramel, or ube? If you’re not sure, I can show you a few options.';
+  else reply=fil?(rejected?'Maaari tayong tumingin sa ibang variant. ':next.goal==='personal'?'Sige, para sa sarili mo! ':'')+'Aling mga pangalan ang gusto mong tingnan: coffee-inspired, vanilla, caramel, o ube? Kung hindi ka pa sigurado, puwede kitang bigyan ng ilang options.':(rejected?'We can explore another variant. ':next.goal==='personal'?'Great, something for yourself! ':'')+'Which names appeal to you: coffee-inspired names, vanilla, caramel, or ube? If you’re not sure, I can show you a few options.';
   next.pending=named?'order':'flavor';
  }
  if(topic==='price'&&!next.quantity)next.pending='quantity';
@@ -227,7 +228,7 @@ function respond(message,preferred,previous={},selected){
    next.pending='quantity';reply=fil?'Okay lang kung hindi pa sigurado. Maaari kang humingi muna ng quotation at kumpirmahin ang quantity sa team.':'No problem if you do not know the quantity yet. You can request a quotation first and confirm the quantity with our team.';result.topics=['clarify'];result.actions=['contact'];
   }else if(family.length||multi.length>1||(undecided&&(!prior.pending||['goal','flavor','order'].includes(prior.pending)))||other){
    const keys=family.length?family:multi.length>1?multi.slice(0,3):other?['macchiato','classic','milk'].filter(k=>catalogue.byKey[k].name!==prior.product):['macchiato','vanilla','classic'];
-   if(other||multi.length>1){next.product=null;delete next.preference;delete next.quantity;}
+   next.product=null;delete next.preference;delete next.quantity;
    next.pending='flavor';next.options=keys;reply=choiceReply(keys,fil);result.topics=['recommend'];result.actions=['collection'];
   }
  }

@@ -45,16 +45,16 @@ function handoff(event) {
   event.preventDefault(); setOpen(false, false); window.EuroblendEnquiry.prepare(detail);
  } else { track('enquiry_start', {flavor: detail.product, goal: detail.goal}); event.currentTarget.href = contactURL(); setOpen(false, false); }
 }
-function message(role, text, actions = []) {
+function message(role, text, actions = [], replyLanguage = lang) {
  const box = document.createElement('div'); box.className = 'eb-message eb-' + role;
  const label = document.createElement('span'); label.className = 'eb-speaker'; label.lang = 'en'; label.textContent = role === 'user' ? 'YOU' : 'EUROBLEND'; box.append(label);
- const paragraph = document.createElement('p'); paragraph.lang = lang; paragraph.textContent = String(text).slice(0, 6000); box.append(paragraph);
+ const paragraph = document.createElement('p'); paragraph.lang = kb.language(replyLanguage); paragraph.textContent = String(text).slice(0, 6000); box.append(paragraph);
  if (Array.isArray(actions) && actions.length) {
   const links = document.createElement('div'); links.className = 'eb-links';
   for (const action of [...new Set(actions)].slice(0, 3)) {
    if (!Object.hasOwn(destinations, action)) continue;
-   const link = document.createElement('a'); link.href = action === 'contact' ? contactURL() : destinations[action]; link.lang = lang;
-   link.textContent = texts[lang].links[action] + ' ';
+   const link = document.createElement('a'); link.href = action === 'contact' ? contactURL() : destinations[action]; link.lang = kb.language(replyLanguage);
+   link.textContent = texts[kb.language(replyLanguage)].links[action] + ' ';
    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
    for (const [name, value] of Object.entries({class: 'icon', 'aria-hidden': 'true', focusable: 'false', width: '16', height: '16', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round'})) icon.setAttribute(name, value);
    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -74,9 +74,9 @@ function setOpen(open, restoreFocus = true) {
  if (open) { updateViewport(); input.focus({preventScroll: true}); body.scrollTop = body.scrollHeight; track('concierge_open'); }
  else if (restoreFocus) launch.focus({preventScroll: true});
 }
-function renderSuggestions() {
- suggestions.replaceChildren(); suggestions.lang = lang;
- for (const question of kb.suggestionsFor(context, lang)) {
+function renderSuggestions(replyLanguage = lang) {
+ suggestions.replaceChildren(); suggestions.lang = kb.language(replyLanguage);
+ for (const question of kb.suggestionsFor(context, replyLanguage)) {
   const button = document.createElement('button'); button.type = 'button'; button.textContent = question;
   button.addEventListener('click', () => ask(question)); suggestions.append(button);
  }
@@ -106,7 +106,7 @@ async function ask(raw) {
  finally { clearTimeout(timeout); }
  if (turn !== version) return;
  activeRequest = null; context = kb.contextOf(result.context); pending.remove(); stream.removeAttribute('aria-busy');
- message('assistant', result.reply, result.actions); renderSuggestions(); body.scrollTop = body.scrollHeight;
+ message('assistant', result.reply, result.actions, result.language || lang); renderSuggestions(result.language || lang); body.scrollTop = body.scrollHeight;
  mode.textContent = offline ? texts[lang].local : result.mode === 'ai' ? texts[lang].ai : texts[lang].guide;
  $('.eb-human').href = contactURL(); busy = false; send.disabled = false;
  if (!panel.hidden) input.focus({preventScroll: true});

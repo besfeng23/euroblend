@@ -72,7 +72,7 @@ test('greetings, follow-ups and language retain the chosen canonical variant',as
  const thanks=await resolve('Thank you!','en',{},never,fil.context);
  assert.match(thanks.reply,/You’re welcome/);assert.deepEqual(thanks.actions,[]);
  assert.match((await resolve('Are you a bot?','en',{},never)).reply,/automated concierge/);
- assert.match((await resolve('What do you mean?','en',{},never)).reply,/little more/);
+ assert.match((await resolve('What do you mean?','en',{},never)).reply,/choosing drinks for yourself/);
 });
 
 test('personal discovery, named preference, handoff and quantity form a coherent journey',async()=>{
@@ -474,4 +474,20 @@ test('dialog options are bounded catalogue keys and cannot smuggle user data int
  const factual=kb.respond('Is this safe for diabetes?','en',context);
  assert.equal(factual.topics[0],'allergens');
  assert.match(factual.reply,/not been verified/);
+});
+
+
+test('suggested next steps are actionable and family exploration does not retain a stale selection',()=>{
+ const welcome=kb.respond('Hi','en');
+ assert.equal(kb.respond('How do I enquire?','en',welcome.context).topics[0],'order');
+ assert.equal(kb.respond('Buying for home','en',welcome.context).context.goal,'personal');
+ const selected=kb.respond('I like vanilla','en');
+ const family=kb.respond('I like coffee','en',selected.context);
+ assert.equal(family.context.product,null);
+ assert.deepEqual(family.context.options,['macchiato','criollo-cacao','criollo-salted-caramel']);
+ const chocolate=kb.respond('Chocolate','en',welcome.context);
+ assert.equal(chocolate.context.product,null);
+ assert.deepEqual(chocolate.context.options,['criollo-cacao']);
+ assert.match(chocolate.reply,/Ube Criollo Cacao/);
+ assert.doesNotMatch(chocolate.reply,/contains chocolate|is chocolate flavored/i);
 });
