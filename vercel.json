@@ -82,25 +82,47 @@
   "outputDirectory": "dist",
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/",
       "has": [
         {
           "type": "host",
           "value": "euroblend.vercel.app"
         }
       ],
-      "destination": "https://drinkeuroblend.com/:path*",
+      "destination": "https://drinkeuroblend.com/",
       "statusCode": 301
     },
     {
-      "source": "/:path*",
+      "source": "/:path+",
+      "has": [
+        {
+          "type": "host",
+          "value": "euroblend.vercel.app"
+        }
+      ],
+      "destination": "https://drinkeuroblend.com/:path+",
+      "statusCode": 301
+    },
+    {
+      "source": "/",
       "has": [
         {
           "type": "host",
           "value": "drinkeuroblend.vercel.app"
         }
       ],
-      "destination": "https://drinkeuroblend.com/:path*",
+      "destination": "https://drinkeuroblend.com/",
+      "statusCode": 301
+    },
+    {
+      "source": "/:path+",
+      "has": [
+        {
+          "type": "host",
+          "value": "drinkeuroblend.vercel.app"
+        }
+      ],
+      "destination": "https://drinkeuroblend.com/:path+",
       "statusCode": 301
     }
   ]

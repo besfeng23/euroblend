@@ -95,6 +95,6 @@ test('vercel.json 301-redirects legacy vercel.app hosts to drinkeuroblend.com',(
  const redirs=config.redirects||[];
  const legacy=redirs.find(r=>r.has?.some(h=>h.type==='host'&&h.value==='euroblend.vercel.app'));
  assert.ok(legacy,'missing euroblend.vercel.app redirect');
- assert.equal(legacy.destination,'https://drinkeuroblend.com/:path*');
+ assert.equal(legacy.destination,'https://drinkeuroblend.com/');
  assert.equal(legacy.statusCode,301);
 });
