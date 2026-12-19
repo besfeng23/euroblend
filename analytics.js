@@ -1,11 +1,11 @@
 (() => {
  'use strict';
  // Hobby page views are capped by Vercel. Paid custom events stay disabled.
- const production=location.hostname==='euroblend.vercel.app';
+ const production=location.hostname==='drinkeuroblend.com'||location.hostname==='euroblend.vercel.app';
  const customEventsEnabled=false;
  const allowedEvents=new Set(['product_select','enquiry_start','message_copy','message_share','contact_open','concierge_open']);
  const catalogue=window.EuroblendCatalogue;
- const paths=new Set(['/','/trade','/privacy','/trade-sheet',...(catalogue?.products||[]).map(p=>'/products/'+p.slug)]);
+ const paths=new Set(['/','/links','/trade','/privacy','/trade-sheet',...(catalogue?.products||[]).map(p=>'/products/'+p.slug)]);
  function cleanEvent(event){
   try{
    const url=new URL(event.url,location.origin);

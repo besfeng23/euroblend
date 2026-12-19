@@ -6,16 +6,19 @@ const problems=[];
 const expected=['Ube Macchiato','Ube Criollo Cacao','Ube Criollo with Salted Caramel','Salted Caramel Latte','Vanilla Latte','Classic Ube Latte','Deep Ube Latte','Ube Milk'];
 const same=(label,a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))problems.push(label+': approved lineup mismatch')};
 same('catalogue',catalogue.names,expected);
+const cfg=JSON.parse(readFileSync('catalog.config.json','utf8'));
+same('catalog.config.json',cfg.products.map(p=>p.name),expected);
+if(catalogue.site?.origin!=='https://drinkeuroblend.com')problems.push('catalogue.site.origin must be https://drinkeuroblend.com');
 if(catalogue.products.length!==8||new Set(catalogue.products.map(p=>p.key)).size!==8||new Set(catalogue.products.map(p=>p.slug)).size!==8)problems.push('Catalogue must have exactly eight unique variants');
 const retired=new RegExp('\\b'+[1,0,6,4].join('')+'\\b');
 const misspelled=['cro','illo'].join('');
-const publicFiles=['index.html','trade.html','script.js','concierge.js','concierge.css','style.css','flagship.css','pages.css','pages.js','analytics.js','privacy.html','trade-sheet.html','404.html','site.webmanifest','sitemap.xml',...catalogue.products.map(p=>'products/'+p.slug+'.html')];
+const publicFiles=['index.html','links.html','links.css','trade.html','script.js','concierge.js','concierge.css','style.css','flagship.css','pages.css','pages.js','analytics.js','privacy.html','trade-sheet.html','404.html','site.webmanifest','sitemap.xml',...catalogue.products.map(p=>'products/'+p.slug+'.html')];
 for(const file of publicFiles){
  if(!existsSync(file)){problems.push(file+': missing');continue}
  const source=readFileSync(file,'utf8');
  if(retired.test(source))problems.push(file+': retired brand prefix');
  if(source.toLowerCase().includes(misspelled))problems.push(file+': incorrect Criollo spelling');
- if(/(?:https?:\/\/)?(?:www\.)?euroblend\.com\b/i.test(source))problems.push(file+': unrelated custom domain');
+ if(/(?:https?:\/\/)?(?:www\.)?\beuroblend\.com\b/i.test(source))problems.push(file+': unrelated custom domain');
  if(source.includes('mailto:'))problems.push(file+': unapproved email contact');
 }
 const home=readFileSync('index.html','utf8');

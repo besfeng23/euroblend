@@ -1,0 +1,189 @@
+/* Euro Blend /links bio hub — fast, zero-bloat mobile-first WebView stylesheet */
+:root{
+  --bg-deep:#15051c;
+  --bg-plum:#260a33;
+  --surface:rgba(255,255,255,0.05);
+  --surface-hover:rgba(255,255,255,0.095);
+  --border-gold:rgba(232,197,123,0.32);
+  --border-soft:rgba(255,255,255,0.12);
+  --gold:#e8c57b;
+  --gold-strong:#f3d89b;
+  --ivory:#fcf9f2;
+  --muted:rgba(247,241,232,0.74);
+  --ink-dark:#180620;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{
+  background:
+    radial-gradient(circle at 82% 8%,rgba(128,44,158,0.36),transparent 42%),
+    radial-gradient(circle at 12% 84%,rgba(224,182,102,0.14),transparent 40%),
+    linear-gradient(180deg,var(--bg-plum) 0%,var(--bg-deep) 58%,#1b0724 100%);
+  color:var(--ivory);
+  font-family:'DM Sans',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  line-height:1.45;
+  -webkit-font-smoothing:antialiased;
+  padding:24px 16px 36px;
+}
+.hub{
+  width:100%;
+  max-width:440px;
+  margin:0 auto;
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+.hub-header{
+  text-align:center;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:10px;
+  padding:6px 4px 4px;
+}
+.hub-logo{
+  width:76px;height:76px;
+  border-radius:50%;
+  padding:3px;
+  background:linear-gradient(135deg,var(--gold-strong),rgba(232,197,123,0.35));
+  box-shadow:0 12px 28px rgba(0,0,0,0.45);
+}
+.hub-logo img{
+  width:100%;height:100%;
+  border-radius:50%;
+  object-fit:cover;
+  display:block;
+}
+.hub-kicker{
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:0.24em;
+  text-transform:uppercase;
+  color:var(--gold);
+}
+.hub-title{
+  font-family:'Instrument Serif',Georgia,serif;
+  font-size:38px;
+  font-weight:400;
+  line-height:1.02;
+  letter-spacing:-0.01em;
+  color:var(--ivory);
+}
+.hub-title em{font-style:italic;color:var(--gold)}
+.hub-tagline{
+  font-size:14.5px;
+  color:var(--muted);
+  max-width:340px;
+}
+.hub-card{
+  background:var(--surface);
+  border:1px solid var(--border-gold);
+  border-radius:18px;
+  padding:16px;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  backdrop-filter:blur(8px);
+}
+.hub-card--primary{
+  background:linear-gradient(145deg,rgba(232,197,123,0.16),rgba(255,255,255,0.04));
+  border-color:rgba(232,197,123,0.58);
+  box-shadow:0 14px 32px rgba(0,0,0,0.32);
+}
+.hub-card__head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.hub-card__eyebrow{
+  font-size:10.5px;
+  font-weight:700;
+  letter-spacing:0.2em;
+  text-transform:uppercase;
+  color:var(--gold);
+}
+.hub-card__title{
+  font-size:19px;
+  font-weight:700;
+  color:var(--ivory);
+  margin-top:2px;
+}
+.hub-card__desc{
+  font-size:13.5px;
+  color:var(--muted);
+}
+.hub-btn{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  width:100%;
+  padding:14px 16px;
+  border-radius:13px;
+  text-decoration:none;
+  font-size:15px;
+  font-weight:700;
+  transition:transform .14s ease,background .14s ease,border-color .14s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.hub-btn:active{transform:scale(0.985)}
+.hub-btn--gold{
+  background:linear-gradient(135deg,var(--gold-strong),#d6a953);
+  color:var(--ink-dark);
+}
+.hub-btn--gold:hover{filter:brightness(1.04)}
+.hub-btn--purple{
+  background:rgba(255,255,255,0.08);
+  border:1px solid var(--border-gold);
+  color:var(--ivory);
+}
+.hub-btn--purple:hover{background:rgba(255,255,255,0.13)}
+.hub-btn__left{
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.hub-sublinks{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.hub-pill{
+  flex:1 1 auto;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  padding:10px 12px;
+  border-radius:11px;
+  background:rgba(255,255,255,0.045);
+  border:1px solid var(--border-soft);
+  color:var(--ivory);
+  text-decoration:none;
+  font-size:13px;
+  font-weight:600;
+}
+.hub-pill:hover{background:var(--surface-hover);border-color:var(--border-gold)}
+.hub-footer{
+  margin-top:8px;
+  text-align:center;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  font-size:12px;
+  color:rgba(247,241,232,0.58);
+}
+.hub-footer nav{
+  display:flex;
+  justify-content:center;
+  gap:16px;
+}
+.hub-footer a{
+  color:var(--gold);
+  text-decoration:none;
+  font-weight:500;
+}
+.hub-footer a:hover{text-decoration:underline}
+.hub-icon{width:18px;height:18px;flex-shrink:0}
+@media(prefers-reduced-motion:reduce){.hub-btn{transition:none}}
