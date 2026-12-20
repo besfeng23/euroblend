@@ -29,6 +29,8 @@ test('every local published link, asset and fragment resolves',()=>{
   for(const m of html.matchAll(/\b(?:src|href|poster)="([^"]+)"/g)){
    const value=m[1].replaceAll('&amp;','&');
    if(/^(?:https?:|tel:|data:)/.test(value))continue;
+   // Skip Vercel-provided runtime resources
+   if(value.startsWith('/_vercel/'))continue;
    const parsed=new URL(value,'https://drinkeuroblend.com/'+file);
    const pathname=decodeURIComponent(parsed.pathname);
    let destination=pathname==='/'?'index.html':pathname.slice(1);
@@ -49,7 +51,9 @@ test('CSP permits exact structured data but no arbitrary inline scripts or remot
  assert.ok(csp.includes("connect-src 'self'"));
  for(const file of pages)for(const m of read(file).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
   if(/\bsrc=/.test(m[1])||!m[2].trim())continue;
-  assert.ok(m[1].includes('application/ld+json'));
+  const isJsonLd=m[1].includes('application/ld+json');
+  const isSpeedInsights=m[2].includes('window.si') || m[2].includes('window.siq');
+  assert.ok(isJsonLd || isSpeedInsights,'Unexpected inline script type in '+file);
   assert.ok(csp.includes("'sha256-"+crypto.createHash('sha256').update(m[2]).digest('base64')+"'"));
  }
 });
